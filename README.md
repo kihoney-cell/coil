@@ -22,18 +22,6 @@ GitHub 저장소 최상위(Root)에는 과제물 지침에 따라 다음과 같�
     └── io-2023.xlsx    # 대분류(7)·중분류(30)·소분류(12)·기본부문(45) 국산 투입산출표 기본 데이터셋
 ```
 
----
-
-## 2. GitHub 업로드 및 GitHub Pages 배포 방법
-
-1. 내려받은 압축 파일(`COIL-IO-Simulator-GitHubPages.zip`)의 압축을 해제합니다.
-   - 주의: `.nojekyll`은 점(`.`)으로 시작하는 숨김 파일이므로, 압축 해제 폴더에서 모든 파일(`index.html`, `style.css`, `app.js`, `worker.js`, `model.py`, `.nojekyll`, `README.md`, `data/io-2023.xlsx`)이 빠짐없이 포함되었는지 확인합니다.
-2. GitHub에서 새 공개 저장소(Public Repository)를 생성한 뒤 **Add file → Upload files**를 클릭하여 압축을 푼 최상위 파일들과 `data` 폴더를 함께 드래그하여 업로드하고 **Commit changes**를 실행합니다.
-3. 저장소 상단 **Settings → Pages** 메뉴로 이동하여 **Source**를 `Deploy from a branch`, **Branch**를 `main` / `/ (root)`로 설정하고 **Save**를 누릅니다.
-4. 약 1~2분 후 생성되는 `https://<사용자아이디>.github.io/<저장소이름>/` 주소로 접속하면 웹앱이 정상 실행됩니다.
-
----
-
 ## 3. 웹앱 사용 방법 (단계별 가이드)
 
 ### 3.1 투입산출표 Excel 자료 로딩 및 시트·산업 탐색
@@ -65,7 +53,8 @@ GitHub 저장소 최상위(Root)에는 과제물 지침에 따라 다음과 같�
    ($Z_{ij}$: $j$산업 생산을 위해 투입된 $i$산업의 국산 중간재 금액, $X_j$: $j$산업 총투입액)
 2. **레온티에프 역행렬 ($L$, 생산유발계수 행렬)**:
    $$\Delta \mathbf{X} = (I - A)^{-1} \Delta \mathbf{Y} = L \Delta \mathbf{Y}$$
-   - 호킨스-사이먼(Hawkins-Simon) 조건($ho(A) < 1$, $L \ge 0$)을 충족하는 행렬 역산을 통해 $j$산업의 생산유발계수($\sum_i L_{ij}$)를 도출합니다.
+   - 호킨스-사이먼(Hawkins-Simon) 조건($
+ho(A) < 1$, $L \ge 0$)을 충족하는 행렬 역산을 통해 $j$산업의 생산유발계수($\sum_i L_{ij}$)를 도출합니다.
 3. **부가가치유발계수 및 고용유발계수**:
    - 부가가치유발액: $\Delta \mathbf{V} = \hat{v} (I - A)^{-1} \Delta \mathbf{Y}$ (단, $v_j = V_j / X_j$는 부가가치율)
    - 고용유발인원: $\Delta \mathbf{L} = \hat{l} (I - A)^{-1} \Delta \mathbf{Y}$ (단, $l_j = L_j / (X_j / 10)$는 최종수요 10억원당 취업계수)
