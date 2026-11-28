@@ -1,0 +1,2380 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full bg-slate-100 text-slate-800">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COIL (코일) · Chain Of Industrial Linkage | 산업연관 파급효과 시뮬레이터</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js & D3.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#2563eb',
+                            600: '#1d4ed8',
+                            700: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .treemap-sector {
+            transition: left 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        top 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        opacity 0.35s ease;
+            will-change: left, top, width, height;
+        }
+        .treemap-node {
+            transition: left 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        top 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.45s ease,
+                        box-shadow 0.35s ease,
+                        opacity 0.35s ease,
+                        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                        filter 0.2s ease;
+            will-change: left, top, width, height, background-color;
+        }
+        .treemap-node:hover {
+            filter: brightness(1.08);
+            z-index: 20;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+        }
+        @keyframes epicenterGlow {
+            0% {
+                box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 0 rgba(96, 165, 250, 0.85);
+            }
+            60% {
+                box-shadow: inset 0 0 0 2px #bfdbfe, 0 0 22px 4px rgba(59, 130, 246, 0.55);
+            }
+            100% {
+                box-shadow: inset 0 0 0 2px #93c5fd;
+            }
+        }
+        .treemap-target-pulse {
+            animation: epicenterGlow 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            z-index: 15;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col font-sans antialiased bg-slate-100 text-slate-800">
+
+    <!-- Top Compact Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white shadow-sm shrink-0" title="COIL: Chain Of Industrial Linkage">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 12c-1.5 0-2.5-1-2.5-2.5S10.8 7 12.5 7c2.5 0 4.5 2 4.5 4.5 0 3.3-2.7 6-6 6-4.2 0-7.5-3.3-7.5-7.5C3.5 5.3 7.3 2 12 2c5.5 0 9.5 4.2 9.5 9.5 0 5.8-4.5 10.5-10.3 10.5" />
+                    </svg>
+                </div>
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="min-w-0">
+                        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate tracking-tight leading-tight">
+                            COIL <span class="text-brand-600">(코일)</span> · 산업연관 파급효과 시뮬레이터
+                        </h1>
+                        <p class="hidden sm:block text-[10px] font-semibold text-slate-400 tracking-wide truncate">
+                            Chain Of Industrial Linkage · 산업 연쇄의 고리
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Tab Buttons -->
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 text-[11px] sm:text-xs font-medium shrink-0 overflow-x-auto">
+                <button id="tab-single" onclick="switchTab('single')" class="px-2.5 py-1.5 rounded-md text-white font-semibold bg-brand-600 shadow-sm transition whitespace-nowrap">① 단일 산업 · 마켓MAP</button>
+                <button id="tab-waterfall" onclick="switchTab('waterfall')" class="px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition whitespace-nowrap">② 레온티에프 승수 과정</button>
+                <button id="tab-portfolio" onclick="switchTab('portfolio')" class="px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition whitespace-nowrap">③ 다중·전 산업 예산배분</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5 overflow-y-auto">
+
+        <!-- ==========================================
+             VIEW 1: SINGLE INDUSTRY & MARKETMAP ANALYSIS
+             ========================================== -->
+        <div id="view-single" class="space-y-4">
+            
+            <!-- Compact Control Bar -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                    <!-- 1. Classification -->
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">1. 분류 체계 선택</label>
+                        <select id="select-category" onchange="onCategoryChange('single')" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2.5 font-semibold focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-none">
+                            <option value="macro">대분류 (7개 대산업군)</option>
+                            <option value="medium" selected>중분류 (30개 대표 산업)</option>
+                            <option value="micro">소분류/전략기술 (12개 산업)</option>
+                        </select>
+                    </div>
+
+                    <!-- 2. Target Industry -->
+                    <div class="md:col-span-4">
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">2. 분석 대상 산업 (또는 아래 지도 타일 클릭)</label>
+                        <select id="select-industry" onchange="onIndustryChange('single')" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2.5 font-bold focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-none">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+
+                    <!-- 3. Final Demand Shock -->
+                    <div class="md:col-span-5">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-bold text-slate-500">3. 최종수요 변동 충격액 (단위: 십억원)</label>
+                            <span class="text-[11px] font-bold text-brand-600" id="demand-krw-label">= 1조 0,000억원</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <input type="range" id="range-demand" min="100" max="10000" step="100" value="1000" oninput="syncDemandInput('range', 'single')" class="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-600">
+                            <input type="number" id="input-demand" min="10" max="50000" step="100" value="1000" oninput="syncDemandInput('number', 'single')" class="w-28 bg-slate-50 border border-slate-300 text-slate-900 text-xs rounded-lg p-2 text-right font-extrabold font-mono focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compact 4 KPI Summary Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">총 생산유발액</span>
+                        <span id="kpi-prod-coeff" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-brand-700">유발계수 2.18</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                        <span id="kpi-prod-val" class="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono">2,180</span>
+                        <span class="text-xs font-semibold text-slate-500">십억원</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">총 부가가치유발액</span>
+                        <span id="kpi-val-coeff" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">계수 0.47</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                        <span id="kpi-val-val" class="text-xl sm:text-2xl font-extrabold text-emerald-600 font-mono">470</span>
+                        <span class="text-xs font-semibold text-slate-500">십억원</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">고용유발인원</span>
+                        <span id="kpi-emp-coeff" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">5.9명 / 10억</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                        <span id="kpi-emp-val" class="text-xl sm:text-2xl font-extrabold text-amber-600 font-mono">590</span>
+                        <span class="text-xs font-semibold text-slate-500">명</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">산업 연쇄유형</span>
+                        <span id="kpi-type-coeffs" class="text-[10px] font-semibold text-slate-500">영향 1.18 | 감응 1.10</span>
+                    </div>
+                    <div class="mt-1.5">
+                        <span id="kpi-type-badge" class="inline-block text-xs font-extrabold px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">핵심 주도형 산업</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Full-Width MarketMAP Hierarchical Area Heatmap -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 relative">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-sm font-bold text-slate-900">🗺️ 전 산업 경제 파급 비중 마켓MAP (면적 비례 히트맵)</h2>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">타일 클릭 시 분석 산업 즉시 전환</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">전체 직사각형 면적(100%) 중 진원지(파랑)와 전·후방 연관 산업(적색~슬레이트)이 차지하는 파급 비중을 비교합니다.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <!-- Metric Switcher -->
+                        <div class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
+                            <button id="btn-metric-prod" onclick="setTreemapMetric('prod')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">생산유발 비중</button>
+                            <button id="btn-metric-val" onclick="setTreemapMetric('val')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">부가가치 비중</button>
+                            <button id="btn-metric-emp" onclick="setTreemapMetric('emp')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">고용유발 비중</button>
+                        </div>
+
+                        <!-- View Mode Switcher -->
+                        <div class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
+                            <button id="btn-view-treemap" onclick="setUpstreamView('treemap')" class="px-2.5 py-1 rounded-md bg-brand-600 text-white shadow-sm transition">면적 맵</button>
+                            <button id="btn-view-bar" onclick="setUpstreamView('bar')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">Top 5 막대</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Direct vs Indirect Stacked Ratio Bar -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between text-[11px] font-bold">
+                        <span id="ratio-direct-label" class="text-brand-700">진원지 자체 유발 비중: 45.9%</span>
+                        <span id="ratio-indirect-label" class="text-rose-700">연관 산업(전·후방 공급망) 확산 비중: 54.1%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex border border-slate-200">
+                        <div id="ratio-direct-bar" style="width: 45.9%" class="bg-brand-600 h-full transition-all duration-500"></div>
+                        <div id="ratio-indirect-bar" style="width: 54.1%" class="bg-rose-600 h-full transition-all duration-500"></div>
+                    </div>
+                </div>
+
+                <!-- MarketMAP Treemap Container -->
+                <div id="treemap-wrapper" class="relative">
+                    <div id="treemap-container" class="w-full h-[430px] sm:h-[460px] bg-slate-950 rounded-xl relative overflow-hidden border border-slate-800 select-none">
+                        <!-- Rendered dynamically via D3 Treemap -->
+                    </div>
+                    <!-- Legend Strip -->
+                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#1d4ed8]"></span>진원지(선택 산업)</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#b91c1c]"></span>초고파급 연관산업</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#dc2626]"></span>고파급 연관산업</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#64748b]"></span>중파급</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#1e293b]"></span>저파급</span>
+                        </div>
+                        <span>* 타일 크기는 선택 지표의 전체 파급 규모 대비 점유율(%)에 비례합니다.</span>
+                    </div>
+                </div>
+
+                <!-- Alternative Top 5 Bar Chart -->
+                <div id="barchart-wrapper" class="hidden h-72 relative pt-2">
+                    <canvas id="chart-upstream"></canvas>
+                </div>
+
+                <!-- Floating Tooltip -->
+                <div id="treemap-tooltip" class="fixed z-50 hidden pointer-events-none bg-slate-900/95 text-white text-xs rounded-lg px-3 py-2 shadow-xl border border-slate-700 space-y-1 min-w-[195px]"></div>
+            </div>
+
+            <!-- Bottom 12-Col Grid: Quadrant Position (5) + AI Economic Briefing & Stakeholders (7) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <!-- Left 5 Cols: 4-Quadrant Linkage Scatter -->
+                <div class="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between space-y-2">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div>
+                            <h3 class="text-xs font-extrabold text-slate-900">📐 전·후방 연쇄효과 4분면 포지션</h3>
+                            <p class="text-[11px] text-slate-500">기준선(1.0) 대비 영향력(가로)·감응도(세로) 위치</p>
+                        </div>
+                    </div>
+                    <div class="h-56 relative">
+                        <canvas id="chart-quadrant"></canvas>
+                    </div>
+                </div>
+
+                <!-- Right 7 Cols: AI Economic Briefing & Stakeholder Matrix -->
+                <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between space-y-3">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <h3 class="text-xs font-extrabold text-slate-900">💡 AI 경제 시사점 브리핑 & 이해관계자별 파급 분석</h3>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-brand-700 border border-blue-200">실시간 해석 엔진</span>
+                        </div>
+
+                        <p id="ai-insight-summary" class="text-xs text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            분석 데이터를 불러오는 중입니다...
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                            <div class="p-2.5 rounded-lg bg-blue-50/60 border border-blue-100 space-y-1">
+                                <div class="font-extrabold text-brand-800">🏛️ 정부 · 정책당국</div>
+                                <p id="stakeholder-gov" class="text-slate-600 leading-snug">-</p>
+                            </div>
+                            <div class="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-100 space-y-1">
+                                <div class="font-extrabold text-emerald-800">🏭 기업 · 공급망</div>
+                                <p id="stakeholder-corp" class="text-slate-600 leading-snug">-</p>
+                            </div>
+                            <div class="p-2.5 rounded-lg bg-amber-50/60 border border-amber-100 space-y-1">
+                                <div class="font-extrabold text-amber-800">👷 노동 · 가계소득</div>
+                                <p id="stakeholder-labor" class="text-slate-600 leading-snug">-</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <button onclick="switchTab('waterfall')" class="text-[11px] font-bold text-brand-600 hover:text-brand-800 underline underline-offset-2">
+                            🌊 라운드별 승수 확산 과정 보기 →
+                        </button>
+                        <button onclick="triggerGeminiDeepAnalysis()" class="px-3.5 py-2 bg-slate-900 hover:bg-brand-600 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5">
+                            <span>✨ 심층 정책 보고서 (예시 포함)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             VIEW 2: LEONTIEF MULTIPLIER WATERFALL DEDICATED TAB
+             ========================================== -->
+        <div id="view-waterfall" class="hidden space-y-4">
+            <!-- Synced Control Bar -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">1. 분류 체계 선택</label>
+                        <select id="wf-select-category" onchange="onCategoryChange('waterfall')" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2.5 font-semibold focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-none">
+                            <option value="macro">대분류 (7개 대산업군)</option>
+                            <option value="medium" selected>중분류 (30개 대표 산업)</option>
+                            <option value="micro">소분류/전략기술 (12개 산업)</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-4">
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">2. 승수 파급 분석 산업</label>
+                        <select id="wf-select-industry" onchange="onIndustryChange('waterfall')" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2.5 font-bold focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-none">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div class="md:col-span-5">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-bold text-slate-500">3. 최초 최종수요 투입액 (십억원)</label>
+                            <span class="text-[11px] font-bold text-brand-600" id="wf-demand-krw-label">= 1조 0,000억원</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <input type="range" id="wf-range-demand" min="100" max="10000" step="100" value="1000" oninput="syncDemandInput('range', 'waterfall')" class="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-600">
+                            <input type="number" id="wf-input-demand" min="10" max="50000" step="100" value="1000" oninput="syncDemandInput('number', 'waterfall')" class="w-28 bg-slate-50 border border-slate-300 text-slate-900 text-xs rounded-lg p-2 text-right font-extrabold font-mono focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 Educational Multiplier Decomposition KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">0라운드 직접 투입 (I)</span>
+                        <span id="wf-kpi-r0-pct" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-brand-700">전체의 45.9%</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                        <span id="wf-kpi-r0" class="text-xl font-extrabold text-brand-700 font-mono">1,000</span>
+                        <span class="text-xs font-semibold text-slate-500">십억원</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">1차 협력사 파급 (A)</span>
+                        <span id="wf-kpi-r1-pct" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">투입 대비 +54.1%</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                        <span id="wf-kpi-r1" class="text-xl font-extrabold text-sky-600 font-mono">+541</span>
+                        <span class="text-xs font-semibold text-slate-500">십억원</span>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500">2차~N차 연쇄파급 (A²…)</span>
+                        <span id="wf-kpi-r2plus-pct" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">투입 대비 +63.9%</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                        <span id="wf-kpi-r2plus" class="text-xl font-extrabold text-emerald-600 font-mono">+639</span>
+                        <span class="text-xs font-semibold text-slate-500">십억원</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 text-white rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-300">최종 생산승수 (I-A)⁻¹</span>
+                        <span id="wf-kpi-net-gain" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">순증 +1,180십억</span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1.5">
+                        <span id="wf-kpi-mult" class="text-xl font-extrabold text-white font-mono">2.18배</span>
+                        <span id="wf-kpi-total-sub" class="text-xs font-semibold text-slate-400">(총 2,180십억)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main 12-Col Grid: Waterfall Chart (8) + Intuitive Guide & Real-World Supply Chain Card (4) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <!-- Left 8 Cols: Waterfall Animation Card -->
+                <div class="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-sm font-bold text-slate-900">🌊 레온티에프 승수 파급 과정 (라운드별 폭포수 차트)</h2>
+                                <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-brand-700 border border-blue-200">(I - A)⁻¹ = I + A + A² + A³ + …</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">최초 투입금이 1차 협력사, 2차 원자재·물류를 거쳐 총 생산유발액으로 불어나는 과정입니다.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button id="btn-play-waterfall" onclick="playWaterfallAnimation()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1">
+                                <span>▶ 시뮬레이션 재생</span>
+                            </button>
+                            <button onclick="stepWaterfallNext()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg border border-slate-200 transition">
+                                ⏭ 한 단계씩
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Round Narration Banner -->
+                    <div class="px-3.5 py-2.5 rounded-lg bg-slate-900 text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span id="waterfall-step-text" class="font-medium text-slate-100">💡 [시뮬레이션 재생]을 누르면 0라운드(최초 투자)부터 최종 수렴까지 계단식 파급 과정을 재현합니다.</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="waterfall-live-total" class="text-xs font-extrabold font-mono text-amber-300">누적 2,180십억</span>
+                            <span id="waterfall-step-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">전체 완료</span>
+                        </div>
+                    </div>
+
+                    <!-- Waterfall Chart Canvas -->
+                    <div class="h-72 relative pt-1">
+                        <canvas id="chart-waterfall"></canvas>
+                    </div>
+                </div>
+
+                <!-- Right 4 Cols: Plain-Language Guide & Real-World Chain Example -->
+                <div class="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between space-y-3">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <h3 class="text-sm font-bold text-slate-900">📖 3초 만에 이해하는 승수 원리</h3>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">초보자 가이드</span>
+                        </div>
+
+                        <div id="wf-analogy-box" class="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-slate-700 leading-relaxed space-y-1.5">
+                            <!-- Populated dynamically with concrete industry example -->
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <div class="text-[11px] font-extrabold text-slate-700">🔗 라운드별 주요 파급 경로 (공급망 체인)</div>
+                            <div id="wf-chain-list" class="space-y-1.5 text-[11px]">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-snug">
+                        <strong>💡 왜 갈수록 막대가 작아질까요?</strong><br>
+                        각 라운드마다 매출의 일부가 <strong>부가가치(임금·이윤)</strong>와 <strong>해외 수입 원자재</strong>로 빠져나가므로(누수), 파급액이 등비수열처럼 줄어들며 일정 값에 수렴합니다.
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6-Stage Breakdown Strip -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold text-slate-800">📊 라운드별 기여액 및 누적 수렴 단계표</h3>
+                    <span class="text-[11px] text-slate-400">각 단계 카드를 클릭하면 해당 시점의 누적 상태를 확인할 수 있습니다.</span>
+                </div>
+                <div id="waterfall-stages-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             VIEW 3: UNIFIED MULTI-INDUSTRY BUDGET PORTFOLIO & MATRIX SIMULATOR
+             ========================================== -->
+        <div id="view-portfolio" class="hidden space-y-4">
+            <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+                <!-- Header -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-sm font-bold text-slate-900">⚖️ 다중·전 산업 정책 예산배분 & 동시투입 시뮬레이터</h2>
+                            <span id="portfolio-active-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-brand-700 border border-blue-200">투입 3 / 30개 산업</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">최대 총 예산(100%)을 설정하고 하단 전 산업 표에서 여러 산업의 <strong>비중(%) 또는 투입액(십억원)</strong>을 동시에 배분하여 총 파급효과와 부족분을 확인하세요.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="portfolio-category-select" onchange="onPortfolioCategoryChange(this.value)" class="bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-800 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="macro">대분류 (7개)</option>
+                            <option value="medium" selected>중분류 (30개)</option>
+                            <option value="micro">소분류/전략기술 (12개)</option>
+                        </select>
+                        <button onclick="exportPortfolioCSV()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-xs font-semibold text-white rounded-lg transition flex items-center gap-1 shadow-sm">
+                            📥 포트폴리오 CSV 저장
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Max Budget (100%) & Allocation Status Panel -->
+                <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="input-max-budget" class="text-xs font-extrabold text-slate-800">
+                                💰 최대 총 예산 (100% 기준):
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="input-max-budget" value="5000" min="100" step="500" oninput="updateMaxBudget(this.value)" class="w-28 bg-white border border-slate-300 text-slate-900 text-xs rounded-lg px-2.5 py-1.5 text-right font-extrabold font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                                <span class="text-xs font-bold text-slate-600">십억원</span>
+                                <span id="max-budget-krw-label" class="text-[11px] font-bold text-brand-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">= 5조 0,000억원</span>
+                            </div>
+                            <div class="flex items-center gap-1 text-[11px]">
+                                <button onclick="setMaxBudgetPreset(1000)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 font-semibold text-slate-600 transition">1조</button>
+                                <button onclick="setMaxBudgetPreset(3000)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 font-semibold text-slate-600 transition">3조</button>
+                                <button onclick="setMaxBudgetPreset(5000)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 font-semibold text-slate-600 transition">5조</button>
+                                <button onclick="setMaxBudgetPreset(10000)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 font-semibold text-slate-600 transition">10조</button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <button onclick="distributePortfolioEqually()" class="px-2.5 py-1.5 bg-white hover:bg-blue-50 text-brand-700 border border-blue-200 font-bold rounded-lg shadow-2xs transition">
+                                ⚖️ 투입 산업 균등 100% 배분
+                            </button>
+                            <button id="btn-fill-remaining" onclick="fillPortfolioRemaining()" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold rounded-lg shadow-2xs transition">
+                                ➕ 부족분 자동 채우기
+                            </button>
+                            <button onclick="applyPortfolioPreset('tech')" class="px-2.5 py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold rounded-lg transition">
+                                🏭 첨단·주력제조 패키지
+                            </button>
+                            <button onclick="applyPortfolioPreset('domestic')" class="px-2.5 py-1.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold rounded-lg transition">
+                                🏗️ 내수·건설 부양 패키지
+                            </button>
+                            <button onclick="clearAllPortfolioInputs()" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-lg transition">
+                                🔄 초기화
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 100% Stacked Progress Bar -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px] font-bold">
+                            <span id="budget-allocated-summary" class="text-slate-700">현재 배정 합계: 3,000 / 5,000 십억원 (60.0%)</span>
+                            <span class="text-slate-500">목표 기준: 100.0%</span>
+                        </div>
+                        <div id="budget-allocation-bar" class="w-full h-5 bg-slate-200/80 rounded-lg overflow-hidden flex border border-slate-300/80 p-0.5 gap-0.5">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Shortfall / Exact 100% / Overflow Status Banner -->
+                    <div id="budget-status-banner" class="px-3.5 py-2.5 rounded-lg text-xs font-bold border bg-amber-50 border-amber-200 text-amber-800">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- 4 Portfolio Simultaneous Summary KPI Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-slate-900 text-white rounded-xl px-4 py-3 shadow-sm flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-slate-300">총 배정 예산 (ΣΔY)</span>
+                            <span id="port-kpi-pct" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">예산의 60.0%</span>
+                        </div>
+                        <div class="mt-1.5 flex items-baseline gap-1">
+                            <span id="port-kpi-demand" class="text-xl font-extrabold font-mono text-white">3,000</span>
+                            <span class="text-xs font-semibold text-slate-400">십억원</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50/70 border border-blue-200 rounded-xl px-4 py-3 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-brand-800">동시 생산유발 총액 (ΣΔX)</span>
+                            <span id="port-kpi-prod-mult" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-brand-700 border border-blue-200">평균 0.00배</span>
+                        </div>
+                        <div class="mt-1.5 flex items-baseline gap-1">
+                            <span id="port-kpi-prod" class="text-xl font-extrabold font-mono text-brand-700">0</span>
+                            <span class="text-xs font-semibold text-brand-600">십억원</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl px-4 py-3 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-emerald-800">동시 부가가치유발 (ΣΔV)</span>
+                            <span id="port-kpi-val-rate" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-emerald-700 border border-emerald-200">유발률 0.0%</span>
+                        </div>
+                        <div class="mt-1.5 flex items-baseline gap-1">
+                            <span id="port-kpi-val" class="text-xl font-extrabold font-mono text-emerald-700">0</span>
+                            <span class="text-xs font-semibold text-emerald-600">십억원</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-50/70 border border-amber-200 rounded-xl px-4 py-3 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-amber-800">동시 고용유발인원 (ΣΔL)</span>
+                            <span id="port-kpi-emp-avg" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-amber-700 border border-amber-200">0.0명 / 10억</span>
+                        </div>
+                        <div class="mt-1.5 flex items-baseline gap-1">
+                            <span id="port-kpi-emp" class="text-xl font-extrabold font-mono text-amber-700">0</span>
+                            <span class="text-xs font-semibold text-amber-600">명</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Middle Visual Comparison: Chart + Top Winners & Proportional Area Bars -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    <!-- Left: Portfolio Multi-Sector Comparison Chart -->
+                    <div class="lg:col-span-6 border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-bold text-slate-800">📊 예산 투입 산업별 파급효과 비교 그래프</h3>
+                            <span class="text-[10px] text-slate-400">좌축: 십억원 | 우축: 고용(명)</span>
+                        </div>
+                        <div class="h-64 relative">
+                            <canvas id="chart-portfolio-compare"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Right: Top Winners + Direct vs Spillover Proportional Bars -->
+                    <div class="lg:col-span-6 border border-slate-200 rounded-xl p-3.5 bg-white flex flex-col justify-between space-y-3">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="p-2.5 bg-blue-50/60 border border-blue-100 rounded-lg text-center">
+                                <span class="text-[10px] font-bold text-slate-500 block">생산유발 1위</span>
+                                <div id="winner-prod-val" class="text-xs font-extrabold text-brand-700 truncate mt-0.5">-</div>
+                                <span id="winner-prod-sub" class="text-[10px] font-mono text-slate-600">-</span>
+                            </div>
+                            <div class="p-2.5 bg-emerald-50/60 border border-emerald-100 rounded-lg text-center">
+                                <span class="text-[10px] font-bold text-slate-500 block">부가가치 1위</span>
+                                <div id="winner-value-val" class="text-xs font-extrabold text-emerald-700 truncate mt-0.5">-</div>
+                                <span id="winner-value-sub" class="text-[10px] font-mono text-slate-600">-</span>
+                            </div>
+                            <div class="p-2.5 bg-amber-50/60 border border-amber-100 rounded-lg text-center">
+                                <span class="text-[10px] font-bold text-slate-500 block">고용창출 1위</span>
+                                <div id="winner-emp-val" class="text-xs font-extrabold text-amber-700 truncate mt-0.5">-</div>
+                                <span id="winner-emp-sub" class="text-[10px] font-mono text-slate-600">-</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5 flex-1 overflow-y-auto max-h-40 pr-1" id="portfolio-area-bars">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+
+                        <div id="portfolio-verdict" class="p-2.5 rounded-lg bg-slate-900 text-white text-[11px] leading-relaxed">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Unified All-Industry Input & Sortable Matrix Table -->
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-xs font-extrabold text-slate-900">🧮 전 산업 예산 배분 및 연관계수 매트릭스 (헤더 클릭 시 오름/내림차순 정렬)</h3>
+                            <span id="matrix-sort-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">정렬: 투입액 내림차순 ▼</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer select-none">
+                                <input type="checkbox" id="filter-active-only" onchange="renderPortfolioView()" class="rounded text-brand-600 focus:ring-brand-500">
+                                <span>투입 산업만 보기</span>
+                            </label>
+                            <input type="text" id="table-search" oninput="renderPortfolioView()" placeholder="산업명 또는 유형 검색..." class="bg-slate-50 border border-slate-300 text-xs text-slate-800 rounded-lg px-3 py-1.5 w-44 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <button onclick="resetPortfolioSort()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 rounded-lg border border-slate-200 transition">
+                                정렬 초기화
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto max-h-[500px] border border-slate-200 rounded-lg">
+                        <table class="w-full text-left text-xs text-slate-700">
+                            <thead class="text-[11px] font-bold bg-slate-100 text-slate-700 sticky top-0 border-b border-slate-200 z-10">
+                                <tr>
+                                    <th onclick="sortPortfolioBy('id')" class="py-2.5 px-2.5 cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        코드 <span id="sort-icon-id" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('name')" class="py-2.5 px-2.5 cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        산업명 <span id="sort-icon-name" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('sharePct')" class="py-2.5 px-2.5 text-right cursor-pointer select-none bg-indigo-50/90 hover:bg-indigo-100/80 text-indigo-800 transition whitespace-nowrap">
+                                        예산 비중(%) <span id="sort-icon-sharePct" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('demand')" class="py-2.5 px-2.5 text-right cursor-pointer select-none bg-blue-50/90 hover:bg-blue-100/80 text-brand-800 transition whitespace-nowrap">
+                                        투입액(십억) <span id="sort-icon-demand" class="text-brand-600 ml-0.5 text-[10px]">▼</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('prodTotal')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 text-slate-900 transition whitespace-nowrap">
+                                        생산유발액(십억) <span id="sort-icon-prodTotal" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('valTotal')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 text-emerald-800 transition whitespace-nowrap">
+                                        부가가치유발(십억) <span id="sort-icon-valTotal" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('empTotal')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 text-amber-800 transition whitespace-nowrap">
+                                        고용유발(명) <span id="sort-icon-empTotal" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('prod')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        생산계수 <span id="sort-icon-prod" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('val')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        부가계수 <span id="sort-icon-val" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('emp')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        고용계수 <span id="sort-icon-emp" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('back')" class="py-2.5 px-2.5 text-right cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        영향/감응 <span id="sort-icon-back" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                    <th onclick="sortPortfolioBy('tag')" class="py-2.5 px-2.5 text-center cursor-pointer select-none hover:bg-slate-200/80 transition whitespace-nowrap">
+                                        산업 유형 <span id="sort-icon-tag" class="text-slate-400 ml-0.5 text-[10px]">⇅</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="portfolio-table-body" class="divide-y divide-slate-100">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subtle Bottom Engine Version Mark -->
+        <footer class="pt-3 pb-1 text-right">
+            <span class="text-[10px] text-slate-300/80 select-none">2023-2026 IO Engine</span>
+        </footer>
+
+    </main>
+    <!-- Deep Analysis Modal (Compact, High-Density, Example-Rich) -->
+    <div id="gemini-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-3 sm:p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Modal Header -->
+            <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-blue-400 animate-pulse"></span>
+                    <h3 class="text-xs sm:text-sm font-extrabold">✨ AI 경제 파급효과 심층 브리핑 & 실생활 예시 리포트</h3>
+                </div>
+                <button onclick="closeGeminiModal()" class="text-slate-300 hover:text-white text-sm font-bold px-1.5 py-0.5 rounded transition">✕</button>
+            </div>
+            <!-- Modal Body (Compact Padding, No Wasted Whitespace) -->
+            <div id="gemini-modal-content" class="p-4 text-xs text-slate-700 leading-relaxed overflow-y-auto space-y-3 font-sans">
+                AI 분석 요청을 생성하는 중입니다...
+            </div>
+            <!-- Modal Footer -->
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+                <span class="text-[11px] text-slate-400">COIL (Chain Of Industrial Linkage) · 2023-2026 산업연관표 기반 자동 해석 리포트</span>
+                <button onclick="closeGeminiModal()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-xs text-white font-bold rounded-lg transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script Logic -->
+    <script>
+        // ==========================================
+        // 1. DATASETS
+        // ==========================================
+        const ioDatabase = {
+            medium: [
+                { id: "M01", sector: "농림·광업·기초", name: "농림수산품", prod: 1.62, val: 0.68, emp: 11.2, back: 0.88, forw: 0.74 },
+                { id: "M02", sector: "농림·광업·기초", name: "광산품", prod: 1.35, val: 0.52, emp: 3.1, back: 0.73, forw: 1.45 },
+                { id: "M03", sector: "유통·물류·소비", name: "식료품 및 음료", prod: 1.95, val: 0.48, emp: 6.8, back: 1.06, forw: 0.81 },
+                { id: "M04", sector: "유통·물류·소비", name: "섬유 및 가죽제품", prod: 1.82, val: 0.45, emp: 7.5, back: 0.99, forw: 0.72 },
+                { id: "M05", sector: "화학·금속소재", name: "목재 및 종이인쇄", prod: 1.88, val: 0.49, emp: 6.2, back: 1.02, forw: 1.12 },
+                { id: "M06", sector: "화학·금속소재", name: "석유 및 석탄제품", prod: 1.28, val: 0.28, emp: 1.2, back: 0.69, forw: 1.85 },
+                { id: "M07", sector: "화학·금속소재", name: "화학제품", prod: 1.76, val: 0.42, emp: 3.8, back: 0.95, forw: 1.92 },
+                { id: "M08", sector: "화학·금속소재", name: "비금속광물제품", prod: 1.91, val: 0.51, emp: 5.4, back: 1.04, forw: 1.18 },
+                { id: "M09", sector: "화학·금속소재", name: "1차 금속제품", prod: 1.89, val: 0.36, emp: 3.2, back: 1.03, forw: 2.15 },
+                { id: "M10", sector: "기계·수송장비", name: "금속가공제품", prod: 2.05, val: 0.52, emp: 6.9, back: 1.11, forw: 1.24 },
+                { id: "M11", sector: "첨단·전기전자", name: "반도체 및 전자부품", prod: 1.68, val: 0.58, emp: 3.4, back: 0.91, forw: 1.65 },
+                { id: "M12", sector: "첨단·전기전자", name: "디스플레이 및 광학기기", prod: 1.74, val: 0.46, emp: 3.9, back: 0.94, forw: 1.15 },
+                { id: "M13", sector: "첨단·전기전자", name: "전기장비 및 이차전지", prod: 1.98, val: 0.44, emp: 4.8, back: 1.07, forw: 1.32 },
+                { id: "M14", sector: "기계·수송장비", name: "기계 및 장비", prod: 1.92, val: 0.51, emp: 5.6, back: 1.04, forw: 1.08 },
+                { id: "M15", sector: "기계·수송장비", name: "자동차 및 수송장비", prod: 2.18, val: 0.47, emp: 5.9, back: 1.18, forw: 1.10 },
+                { id: "M16", sector: "첨단·전기전자", name: "정밀기기 및 의료기기", prod: 1.72, val: 0.56, emp: 6.1, back: 0.93, forw: 0.85 },
+                { id: "M17", sector: "건설·에너지", name: "전력, 가스 및 증기", prod: 1.54, val: 0.39, emp: 2.1, back: 0.83, forw: 2.08 },
+                { id: "M18", sector: "건설·에너지", name: "수도 및 폐기물처리", prod: 1.65, val: 0.61, emp: 7.2, back: 0.89, forw: 1.02 },
+                { id: "M19", sector: "건설·에너지", name: "건설업", prod: 2.12, val: 0.59, emp: 8.8, back: 1.15, forw: 0.78 },
+                { id: "M20", sector: "유통·물류·소비", name: "도소매 및 상품중개", prod: 1.52, val: 0.72, emp: 10.5, back: 0.82, forw: 1.48 },
+                { id: "M21", sector: "유통·물류·소비", name: "운송 및 물류서비스", prod: 1.78, val: 0.58, emp: 7.9, back: 0.96, forw: 1.55 },
+                { id: "M22", sector: "유통·물류·소비", name: "숙박 및 음식점업", prod: 1.84, val: 0.54, emp: 13.8, back: 1.00, forw: 0.68 },
+                { id: "M23", sector: "금융·IT·지식서비스", name: "정보통신 및 소프트웨어", prod: 1.66, val: 0.69, emp: 7.1, back: 0.90, forw: 1.38 },
+                { id: "M24", sector: "금융·IT·지식서비스", name: "금융 및 보험업", prod: 1.58, val: 0.78, emp: 5.2, back: 0.85, forw: 1.62 },
+                { id: "M25", sector: "금융·IT·지식서비스", name: "부동산 및 임대업", prod: 1.32, val: 0.84, emp: 4.1, back: 0.71, forw: 1.15 },
+                { id: "M26", sector: "금융·IT·지식서비스", name: "전문, 과학 및 기술서비스", prod: 1.71, val: 0.68, emp: 8.4, back: 0.92, forw: 1.42 },
+                { id: "M27", sector: "금융·IT·지식서비스", name: "사업지원 및 임대서비스", prod: 1.69, val: 0.66, emp: 12.1, back: 0.91, forw: 1.25 },
+                { id: "M28", sector: "농림·광업·기초", name: "공공행정 및 국방", prod: 1.45, val: 0.75, emp: 8.9, back: 0.78, forw: 0.52 },
+                { id: "M29", sector: "농림·광업·기초", name: "교육, 보건 및 복지", prod: 1.48, val: 0.76, emp: 11.5, back: 0.80, forw: 0.58 },
+                { id: "M30", sector: "유통·물류·소비", name: "문화, 예술 및 여가서비스", prod: 1.79, val: 0.59, emp: 9.8, back: 0.97, forw: 0.65 }
+            ],
+            macro: [
+                { id: "C01", sector: "1차 산업군", name: "농림어업", prod: 1.60, val: 0.67, emp: 11.0, back: 0.86, forw: 0.72 },
+                { id: "C02", sector: "1차 산업군", name: "광업", prod: 1.35, val: 0.52, emp: 3.1, back: 0.73, forw: 1.45 },
+                { id: "C03", sector: "2차 제조·건설", name: "제조업 (종합)", prod: 1.88, val: 0.46, emp: 5.1, back: 1.01, forw: 1.38 },
+                { id: "C04", sector: "인프라·유틸리티", name: "전기, 가스 공급업", prod: 1.54, val: 0.39, emp: 2.1, back: 0.83, forw: 2.08 },
+                { id: "C05", sector: "인프라·유틸리티", name: "수도, 폐기물 처리업", prod: 1.65, val: 0.61, emp: 7.2, back: 0.89, forw: 1.02 },
+                { id: "C06", sector: "2차 제조·건설", name: "건설업", prod: 2.12, val: 0.59, emp: 8.8, back: 1.15, forw: 0.78 },
+                { id: "C07", sector: "3차 서비스", name: "서비스업 (종합)", prod: 1.62, val: 0.71, emp: 8.9, back: 0.87, forw: 1.12 }
+            ],
+            micro: [
+                { id: "S01", sector: "차세대 반도체", name: "메모리 반도체", prod: 1.65, val: 0.61, emp: 3.1, back: 0.89, forw: 1.72 },
+                { id: "S02", sector: "차세대 반도체", name: "시스템 반도체/파운드리", prod: 1.72, val: 0.57, emp: 3.8, back: 0.93, forw: 1.58 },
+                { id: "S03", sector: "차세대 반도체", name: "반도체 소재·부품·장비", prod: 1.88, val: 0.53, emp: 4.9, back: 1.01, forw: 1.44 },
+                { id: "S04", sector: "미래 모빌리티·배터리", name: "EV용 이차전지(배터리)", prod: 2.04, val: 0.42, emp: 4.5, back: 1.10, forw: 1.35 },
+                { id: "S05", sector: "미래 모빌리티·배터리", name: "전기자동차 제조", prod: 2.25, val: 0.45, emp: 5.7, back: 1.21, forw: 1.05 },
+                { id: "S06", sector: "미래 모빌리티·배터리", name: "자율주행·전장부품", prod: 1.94, val: 0.51, emp: 5.3, back: 1.05, forw: 1.28 },
+                { id: "S07", sector: "AI·디지털플랫폼", name: "생성형 AI & 클라우드", prod: 1.68, val: 0.72, emp: 7.8, back: 0.91, forw: 1.45 },
+                { id: "S08", sector: "AI·디지털플랫폼", name: "데이터센터·통신인프라", prod: 1.76, val: 0.64, emp: 5.2, back: 0.95, forw: 1.52 },
+                { id: "S09", sector: "AI·디지털플랫폼", name: "디지털 콘텐츠·플랫폼", prod: 1.63, val: 0.70, emp: 8.5, back: 0.88, forw: 1.15 },
+                { id: "S10", sector: "바이오·방산·그린", name: "바이오 의약품", prod: 1.79, val: 0.54, emp: 6.5, back: 0.97, forw: 0.82 },
+                { id: "S11", sector: "바이오·방산·그린", name: "방위산업 (K-방산)", prod: 2.10, val: 0.48, emp: 6.1, back: 1.13, forw: 0.75 },
+                { id: "S12", sector: "바이오·방산·그린", name: "신재생에너지·원전설비", prod: 1.85, val: 0.49, emp: 5.9, back: 1.00, forw: 1.21 }
+            ]
+        };
+
+        const upstreamMap = {
+            "M15": [{ name: "1차 금속제품", ratio: 0.24 }, { name: "전기장비/배터리", ratio: 0.20 }, { name: "금속가공품", ratio: 0.16 }, { name: "화학제품", ratio: 0.14 }, { name: "운송물류", ratio: 0.10 }],
+            "M11": [{ name: "화학제품", ratio: 0.28 }, { name: "전력/가스", ratio: 0.20 }, { name: "금속가공품", ratio: 0.14 }, { name: "전문기술서비스", ratio: 0.12 }, { name: "비금속광물", ratio: 0.09 }],
+            "M13": [{ name: "1차 금속제품", ratio: 0.30 }, { name: "화학제품", ratio: 0.25 }, { name: "광산품", ratio: 0.15 }, { name: "전력/가스", ratio: 0.12 }, { name: "기계장비", ratio: 0.08 }],
+            "M19": [{ name: "시멘트/유리", ratio: 0.28 }, { name: "1차 금속(철강)", ratio: 0.24 }, { name: "금속가공품", ratio: 0.15 }, { name: "건설전문서비스", ratio: 0.13 }, { name: "화학제품", ratio: 0.10 }],
+            "S01": [{ name: "정밀화학소재", ratio: 0.29 }, { name: "전력/에너지", ratio: 0.21 }, { name: "반도체장비", ratio: 0.18 }, { name: "전문R&D서비스", ratio: 0.13 }, { name: "비금속광물", ratio: 0.08 }],
+            "S04": [{ name: "핵심광물/제련", ratio: 0.32 }, { name: "양·음극재 화학", ratio: 0.27 }, { name: "전력/증기", ratio: 0.14 }, { name: "금속케이스가공", ratio: 0.11 }, { name: "물류운송", ratio: 0.07 }],
+            "S05": [{ name: "이차전지/배터리", ratio: 0.31 }, { name: "1차 금속/차체", ratio: 0.21 }, { name: "전장반도체", ratio: 0.17 }, { name: "화학/타이어", ratio: 0.12 }, { name: "운송물류", ratio: 0.08 }]
+        };
+
+        let chartUpstream = null;
+        let chartQuadrant = null;
+        let chartWaterfall = null;
+        let chartPortfolioCompare = null;
+
+        let currentCategory = "medium";
+        let currentIndustryObj = null;
+        let currentUpstreamViewMode = "treemap";
+        let currentTreemapMetric = "prod";
+        let lastTargetIndustryId = null;
+        let kpiAnimState = { prod: 0, val: 0, emp: 0 };
+        let lastCalcState = { ind: null, demand: 1000, prodSum: 0, valueSum: 0, empSum: 0 };
+        let waterfallTimer = null;
+        let currentWaterfallStep = 5;
+
+        let portfolioSortState = { key: 'demand', dir: 'desc' };
+        let totalMaxBudget = 5000;
+        let portfolioDemandInputs = {
+            macro: { C03: 2000, C06: 1500 },
+            medium: { M11: 1200, M13: 800, M15: 1500 },
+            micro: { S01: 1200, S04: 1000, S05: 1300 }
+        };
+
+        const PORTFOLIO_PALETTE = ['#2563eb', '#4f46e5', '#059669', '#d97706', '#e11d48', '#0891b2', '#7c3aed', '#0d9488'];
+
+        // ==========================================
+        // 2. NAVIGATION & INPUT SYNCHRONIZATION
+        // ==========================================
+        function switchTab(tabName) {
+            const tabs = ['single', 'waterfall', 'portfolio'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                if (!btn || !view) return;
+
+                if (t === tabName) {
+                    btn.className = 'px-2.5 py-1.5 rounded-md text-white font-semibold bg-brand-600 shadow-sm transition whitespace-nowrap';
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition whitespace-nowrap';
+                    view.classList.add('hidden');
+                }
+            });
+
+            if (tabName === 'single') {
+                runSimulation();
+            } else if (tabName === 'waterfall') {
+                if (chartWaterfall) chartWaterfall.resize();
+                if (lastCalcState.ind) {
+                    const { ind, demand, prodSum } = lastCalcState;
+                    renderWaterfallStatic(ind, demand, prodSum);
+                }
+            } else if (tabName === 'portfolio') {
+                const portCatSelect = document.getElementById('portfolio-category-select');
+                if (portCatSelect) portCatSelect.value = currentCategory;
+                renderPortfolioView();
+            }
+        }
+
+        function formatKrwText(billionAmount) {
+            const eok = Math.round((Number(billionAmount) || 0) * 10);
+            const jo = Math.floor(eok / 10000);
+            const rem = eok % 10000;
+            if (jo > 0) {
+                return `= ${jo.toLocaleString()}조 ${rem.toLocaleString()}억원`;
+            }
+            return `= ${rem.toLocaleString()}억원`;
+        }
+
+        function initIndustryDropdowns() {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            const selectInd = document.getElementById('select-industry');
+            const wfSelectInd = document.getElementById('wf-select-industry');
+            if (!selectInd) return;
+
+            const prevVal = selectInd.value;
+            const optionsHtml = list.map(item =>
+                `<option value="${item.id}">[${item.id}] ${item.name} (${item.sector})</option>`
+            ).join('');
+
+            selectInd.innerHTML = optionsHtml;
+            if (wfSelectInd) wfSelectInd.innerHTML = optionsHtml;
+
+            let targetVal = list[0]?.id || '';
+            if (list.some(x => x.id === prevVal)) {
+                targetVal = prevVal;
+            } else if (currentCategory === 'medium' && list.some(x => x.id === 'M15')) {
+                targetVal = 'M15';
+            }
+
+            selectInd.value = targetVal;
+            if (wfSelectInd) wfSelectInd.value = targetVal;
+        }
+
+        function onCategoryChange(source = 'single') {
+            const catEl = document.getElementById(source === 'waterfall' ? 'wf-select-category' : 'select-category');
+            currentCategory = catEl ? catEl.value : 'medium';
+
+            const singleCat = document.getElementById('select-category');
+            const wfCat = document.getElementById('wf-select-category');
+            const portCat = document.getElementById('portfolio-category-select');
+            if (singleCat) singleCat.value = currentCategory;
+            if (wfCat) wfCat.value = currentCategory;
+            if (portCat) portCat.value = currentCategory;
+
+            lastTargetIndustryId = null;
+            initIndustryDropdowns();
+            runSimulation();
+            renderPortfolioView();
+        }
+
+        function onIndustryChange(source = 'single') {
+            const srcEl = document.getElementById(source === 'waterfall' ? 'wf-select-industry' : 'select-industry');
+            const val = srcEl ? srcEl.value : '';
+            const singleInd = document.getElementById('select-industry');
+            const wfInd = document.getElementById('wf-select-industry');
+            if (singleInd) singleInd.value = val;
+            if (wfInd) wfInd.value = val;
+            runSimulation();
+        }
+
+        function syncDemandInput(source, originTab = 'single') {
+            const rangeEl = document.getElementById(originTab === 'waterfall' ? 'wf-range-demand' : 'range-demand');
+            const inputEl = document.getElementById(originTab === 'waterfall' ? 'wf-input-demand' : 'input-demand');
+            if (!rangeEl || !inputEl) return;
+
+            let val = source === 'range' ? Number(rangeEl.value) : Number(inputEl.value);
+            if (isNaN(val) || val < 10) val = 10;
+
+            const clampedRange = Math.min(10000, Math.max(100, val));
+            const krwText = formatKrwText(val);
+
+            // Sync both Tab 1 and Tab 2 inputs
+            ['range-demand', 'wf-range-demand'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = clampedRange;
+            });
+            ['input-demand', 'wf-input-demand'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+            });
+            ['demand-krw-label', 'wf-demand-krw-label'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = krwText;
+            });
+
+            runSimulation();
+        }
+
+        function getIndustryClassification(ind) {
+            const b = ind.back;
+            const f = ind.forw;
+            if (b >= 1.0 && f >= 1.0) {
+                return {
+                    label: '핵심 주도형 산업',
+                    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                    desc: '영향력계수와 감응도계수가 모두 전 산업 평균(1.0)을 상회하는 중추 산업입니다. 전방 공급과 후방 조달 양방향으로 경제 전반에 강력한 승수 효과를 발휘합니다.',
+                    gov: 'R&D·세제·인프라 패키지를 집중 배분할 경우 국가 총산출 성장 기여도가 가장 극대화됩니다.',
+                    corp: '원자재 조달부터 완제품 공급까지 밸류체인 전반의 가동률과 설비투자 연쇄 확장이 기대됩니다.',
+                    labor: '직접 고용뿐 아니라 1·2차 협력사 및 B2B 서비스 부문에서 간접 일자리 창출이 동반됩니다.'
+                };
+            }
+            if (b >= 1.0 && f < 1.0) {
+                return {
+                    label: '후방 견인형 산업',
+                    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    desc: '영향력계수가 1.0 이상인 최종수요적 제조·건설 성격의 산업으로, 타 산업으로부터 중간재를 대량 구매해 후방 공급망 생산을 강하게 견인합니다.',
+                    gov: '단기 경기 부양 및 내수·수출 진작 재정 투입 시 연관 제조업 가동률을 빠르게 끌어올릴 수 있습니다.',
+                    corp: '부품·소재·장비 협력사의 수주 물량이 확대되므로 공급망 납기 및 단가 안정성 확보가 핵심입니다.',
+                    labor: '생산직·기능인력 및 물류·현장 인력 중심으로 단기 고용 흡수 효과가 뚜렷하게 나타납니다.'
+                };
+            }
+            if (b < 1.0 && f >= 1.0) {
+                return {
+                    label: '공급 기반형 산업',
+                    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+                    desc: '감응도계수가 1.0 이상인 기초 원자재·에너지·핵심 인프라 산업으로, 타 산업의 성장 과정에서 필수 투입재로 소비되며 민감하게 반응합니다.',
+                    gov: '공급 병목이나 가격 급등 시 전 산업 원가 상승으로 전이되므로 안정적 수급과 요금·규제 관리가 중요합니다.',
+                    corp: '전방 수요처의 설비 증설 및 생산 확대에 연동되어 B2B 매출과 장기 공급계약 비중이 높아집니다.',
+                    labor: '장치·인프라 운영 비중이 높아 단위 투자당 직접 고용은 완만하나 고숙련 전문직 비중이 높습니다.'
+                };
+            }
+            return {
+                label: '독립 방어형 산업',
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+                desc: '영향력계수와 감응도계수가 모두 평균(1.0) 미만인 최종소비·공공·대면 서비스 중심 산업으로, 외부 공급망 충격에 독립적이며 자체 부가가치율이 높습니다.',
+                gov: '타 산업으로의 누수(중간재 수입 등)가 적고 국내 부가가치 및 고용 귀착률이 높아 민생·복지 정책에 유리합니다.',
+                corp: '원자재 글로벌 공급망 교란에 대한 민감도가 낮아 내수 수요와 서비스 품질 경쟁력이 실적을 좌우합니다.',
+                labor: '고용유발계수가 상대적으로 높아 투입 예산 대비 직접적인 일자리 창출 및 가계소득 보전 효과가 큽니다.'
+            };
+        }
+
+        // ==========================================
+        // 3. SINGLE INDUSTRY SIMULATION & KPI ENGINE
+        // ==========================================
+        function animateKpiNumber(elId, fromVal, toVal, duration = 420) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            const start = performance.now();
+            function frame(now) {
+                const t = Math.min(1, (now - start) / duration);
+                const eased = 1 - Math.pow(1 - t, 3);
+                const curr = Math.round(fromVal + (toVal - fromVal) * eased);
+                el.innerText = curr.toLocaleString();
+                if (t < 1) requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+        }
+
+        function runSimulation() {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            const selectInd = document.getElementById('select-industry');
+            const demandInput = document.getElementById('input-demand');
+            if (!selectInd || !demandInput) return;
+
+            const ind = list.find(x => x.id === selectInd.value) || list[0];
+            if (!ind) return;
+            currentIndustryObj = ind;
+
+            const demand = Math.max(10, Number(demandInput.value) || 1000);
+            const prodSum = Math.round(demand * ind.prod);
+            const valueSum = Math.round(demand * ind.val);
+            const empSum = Math.round((demand / 10) * ind.emp);
+
+            lastCalcState = { ind, demand, prodSum, valueSum, empSum };
+
+            document.getElementById('kpi-prod-coeff').innerText = `유발계수 ${ind.prod.toFixed(2)}`;
+            document.getElementById('kpi-val-coeff').innerText = `계수 ${ind.val.toFixed(2)}`;
+            document.getElementById('kpi-emp-coeff').innerText = `${ind.emp.toFixed(1)}명 / 10억`;
+            document.getElementById('kpi-type-coeffs').innerText = `영향 ${ind.back.toFixed(2)} | 감응 ${ind.forw.toFixed(2)}`;
+
+            animateKpiNumber('kpi-prod-val', kpiAnimState.prod, prodSum);
+            animateKpiNumber('kpi-val-val', kpiAnimState.val, valueSum);
+            animateKpiNumber('kpi-emp-val', kpiAnimState.emp, empSum);
+            kpiAnimState = { prod: prodSum, val: valueSum, emp: empSum };
+
+            const cls = getIndustryClassification(ind);
+            const badgeEl = document.getElementById('kpi-type-badge');
+            badgeEl.innerText = cls.label;
+            badgeEl.className = `inline-block text-xs font-extrabold px-2.5 py-1 rounded-md border ${cls.badgeClass}`;
+
+            const directPct = Math.min(100, Math.max(15, (demand / prodSum) * 100));
+            const indirectPct = 100 - directPct;
+            document.getElementById('ratio-direct-label').innerText = `진원지(${ind.name}) 자체 유발 비중: ${directPct.toFixed(1)}%`;
+            document.getElementById('ratio-indirect-label').innerText = `연관 산업(전·후방 공급망) 확산 비중: ${indirectPct.toFixed(1)}%`;
+            document.getElementById('ratio-direct-bar').style.width = `${directPct.toFixed(1)}%`;
+            document.getElementById('ratio-indirect-bar').style.width = `${indirectPct.toFixed(1)}%`;
+
+            document.getElementById('ai-insight-summary').innerHTML =
+                `<strong>[${ind.name}]</strong> 부문에 최종수요 <strong>${demand.toLocaleString()}십억원</strong>이 투입되면 전 산업에 총 <strong>${prodSum.toLocaleString()}십억원</strong>의 생산과 <strong>${valueSum.toLocaleString()}십억원</strong>의 부가가치, <strong>${empSum.toLocaleString()}명</strong>의 고용이 유발됩니다.<br><span class="text-slate-600 mt-1 block">${cls.desc}</span>`;
+            document.getElementById('stakeholder-gov').innerText = cls.gov;
+            document.getElementById('stakeholder-corp').innerText = cls.corp;
+            document.getElementById('stakeholder-labor').innerText = cls.labor;
+
+            renderWaterfallStatic(ind, demand, prodSum);
+            renderTreemap(ind, demand, prodSum, valueSum, empSum);
+            updateCharts(ind, demand, prodSum);
+            lastTargetIndustryId = ind.id;
+        }
+
+        // ==========================================
+        // 3-B. LEONTIEF MULTIPLIER WATERFALL ANIMATION
+        // ==========================================
+        function computeWaterfallRounds(ind, demand, prodSum) {
+            const r = Math.min(0.75, Math.max(0.15, (ind.prod - 1) / Math.max(1.01, ind.prod)));
+            const r0 = Math.round(demand);
+            const r1 = Math.round(demand * r);
+            const r2 = Math.round(demand * Math.pow(r, 2));
+            const r3 = Math.round(demand * Math.pow(r, 3));
+            const r4Plus = Math.max(0, prodSum - (r0 + r1 + r2 + r3));
+
+            const c0 = r0;
+            const c1 = c0 + r1;
+            const c2 = c1 + r2;
+            const c3 = c2 + r3;
+            const c4 = prodSum;
+
+            return [
+                {
+                    key: 'R0',
+                    label: '0라운드 (I)',
+                    shortTitle: '최초 투자 (I)',
+                    delta: r0,
+                    range: [0, c0],
+                    cum: c0,
+                    color: '#2563eb',
+                    badgeBg: 'bg-blue-50 text-brand-700 border-blue-200',
+                    desc: `0라운드(I): [${ind.name}] 부문에 최초 최종수요 ${r0.toLocaleString()}십억원이 직접 투입됩니다.`
+                },
+                {
+                    key: 'R1',
+                    label: '1라운드 (A)',
+                    shortTitle: '1차 협력사 (A)',
+                    delta: r1,
+                    range: [c0, c1],
+                    cum: c1,
+                    color: '#0ea5e9',
+                    badgeBg: 'bg-sky-50 text-sky-700 border-sky-200',
+                    desc: `1라운드(A): 생산을 위해 1차 협력사·부품사에 +${r1.toLocaleString()}십억원의 중간재 발주가 발생합니다.`
+                },
+                {
+                    key: 'R2',
+                    label: '2라운드 (A²)',
+                    shortTitle: '원자재·물류 (A²)',
+                    delta: r2,
+                    range: [c1, c2],
+                    cum: c2,
+                    color: '#10b981',
+                    badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    desc: `2라운드(A²): 1차 협력사가 다시 기초 원자재·전력·물류를 구매하며 +${r2.toLocaleString()}십억원이 추가 파급됩니다.`
+                },
+                {
+                    key: 'R3',
+                    label: '3라운드 (A³)',
+                    shortTitle: '3차 연관파급 (A³)',
+                    delta: r3,
+                    range: [c2, c3],
+                    cum: c3,
+                    color: '#14b8a6',
+                    badgeBg: 'bg-teal-50 text-teal-700 border-teal-200',
+                    desc: `3라운드(A³): 3차 하위 공급망과 연관 B2B 서비스로 +${r3.toLocaleString()}십억원이 연쇄 확산됩니다.`
+                },
+                {
+                    key: 'R4',
+                    label: '4라운드+ (A⁴…)',
+                    shortTitle: '잔여 수렴 (A⁴~)',
+                    delta: r4Plus,
+                    range: [c3, c4],
+                    cum: c4,
+                    color: '#6366f1',
+                    badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                    desc: `4라운드 이후(A⁴…): 무한 등비급수 잔여 파급효과 +${r4Plus.toLocaleString()}십억원이 더해지며 수렴합니다.`
+                },
+                {
+                    key: 'TOTAL',
+                    label: '최종 총합 (I-A)⁻¹',
+                    shortTitle: '총 생산유발 수렴',
+                    delta: prodSum,
+                    range: [0, prodSum],
+                    cum: prodSum,
+                    color: '#0f172a',
+                    badgeBg: 'bg-slate-900 text-white border-slate-800',
+                    desc: `수렴 완료: 최초 ${r0.toLocaleString()}십억원 투입이 승수 ${ind.prod.toFixed(2)}배를 거쳐 총 ${prodSum.toLocaleString()}십억원의 경제효과를 창출했습니다!`
+                }
+            ];
+        }
+
+        function updateWaterfallSupportingCards(ind, demand, prodSum, stages) {
+            const r0 = stages[0].delta;
+            const r1 = stages[1].delta;
+            const r2Plus = stages[2].delta + stages[3].delta + stages[4].delta;
+            const netGain = Math.max(0, prodSum - r0);
+
+            const elR0 = document.getElementById('wf-kpi-r0');
+            if (elR0) {
+                elR0.innerText = r0.toLocaleString();
+                document.getElementById('wf-kpi-r0-pct').innerText = `전체의 ${((r0 / Math.max(1, prodSum)) * 100).toFixed(1)}%`;
+                document.getElementById('wf-kpi-r1').innerText = `+${r1.toLocaleString()}`;
+                document.getElementById('wf-kpi-r1-pct').innerText = `투입 대비 +${((r1 / Math.max(1, r0)) * 100).toFixed(1)}%`;
+                document.getElementById('wf-kpi-r2plus').innerText = `+${r2Plus.toLocaleString()}`;
+                document.getElementById('wf-kpi-r2plus-pct').innerText = `투입 대비 +${((r2Plus / Math.max(1, r0)) * 100).toFixed(1)}%`;
+                document.getElementById('wf-kpi-mult').innerText = `${ind.prod.toFixed(2)}배`;
+                document.getElementById('wf-kpi-total-sub').innerText = `(총 ${prodSum.toLocaleString()}십억)`;
+                document.getElementById('wf-kpi-net-gain').innerText = `순증 +${netGain.toLocaleString()}십억`;
+            }
+
+            const analogyBox = document.getElementById('wf-analogy-box');
+            if (analogyBox) {
+                analogyBox.innerHTML = `
+                    <div class="font-extrabold text-brand-900">📌 쉽게 보는 [${ind.name}] 승수 예시</div>
+                    <p>
+                        예를 들어 정부나 해외 바이어가 <strong>[${ind.name}]</strong>에 <strong>${r0.toLocaleString()}십억원</strong>을 주문하면,
+                        ① 완성품을 만들기 위해 1차 부품·협력사에 <strong>${r1.toLocaleString()}십억원</strong>을 발주하고,
+                        ② 그 협력사들이 다시 철강·화학·전력·물류를 구매하며 <strong>${r2Plus.toLocaleString()}십억원</strong>의 연쇄 주문이 이어져
+                        최종적으로 <strong>총 ${prodSum.toLocaleString()}십억원(${ind.prod.toFixed(2)}배)</strong>의 경제 규모가 만들어집니다.
+                    </p>
+                `;
+            }
+
+            const chainList = document.getElementById('wf-chain-list');
+            if (chainList) {
+                const topLinked = computeSpilloverDistribution(ind, demand, prodSum, demand * ind.val, (demand / 10) * ind.emp)
+                    .filter(x => !x.isTarget)
+                    .sort((a, b) => b.metricVal - a.metricVal)
+                    .slice(0, 3);
+
+                chainList.innerHTML = topLinked.map((item, i) => `
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded bg-slate-50 border border-slate-200">
+                        <span class="font-bold text-slate-700">${i + 1}순위 연관산업: <strong class="text-slate-900">${item.name}</strong></span>
+                        <span class="font-mono font-extrabold text-brand-700">+${Math.round(item.metricVal).toLocaleString()}십억</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderWaterfallStageCards(stages, activeIdx) {
+            const grid = document.getElementById('waterfall-stages-grid');
+            if (!grid) return;
+
+            grid.innerHTML = stages.map((st, idx) => {
+                const isVisible = idx <= activeIdx;
+                const isCurrent = idx === activeIdx;
+                const prefix = idx === 0 || idx === 5 ? '' : '+';
+                return `
+                    <div onclick="jumpToWaterfallStage(${idx})" class="cursor-pointer p-2.5 rounded-lg border transition-all duration-300 ${isCurrent ? 'ring-2 ring-brand-500 bg-blue-50/40 border-brand-300 scale-[1.02]' : (isVisible ? 'bg-slate-50 border-slate-200 hover:border-brand-300' : 'bg-slate-50/40 border-slate-100 opacity-45 hover:opacity-80')}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${st.badgeBg}">${st.label}</span>
+                            <span class="text-[10px] font-semibold text-slate-400">${idx < 5 ? `${Math.round((st.delta / Math.max(1, stages[5].delta)) * 100)}%` : '100%'}</span>
+                        </div>
+                        <div class="text-[11px] font-bold text-slate-700 mt-1.5 truncate">${st.shortTitle}</div>
+                        <div class="text-xs font-extrabold font-mono text-slate-900 mt-0.5">${prefix}${st.delta.toLocaleString()}십억</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function jumpToWaterfallStage(targetIdx) {
+            const { ind, demand, prodSum } = lastCalcState;
+            if (!ind || !chartWaterfall) return;
+            if (waterfallTimer) {
+                clearInterval(waterfallTimer);
+                waterfallTimer = null;
+            }
+            const btn = document.getElementById('btn-play-waterfall');
+            if (btn) btn.innerHTML = '<span>▶ 시뮬레이션 재생</span>';
+
+            const stages = computeWaterfallRounds(ind, demand, prodSum);
+            currentWaterfallStep = targetIdx;
+
+            chartWaterfall.options.scales.y.max = Math.ceil(prodSum * 1.14);
+            chartWaterfall.data.labels = stages.map(s => s.label);
+            chartWaterfall.data.datasets[0].data = stages.map((s, idx) => (idx <= targetIdx ? s.range : null));
+            chartWaterfall.data.datasets[0].backgroundColor = stages.map(s => s.color);
+            chartWaterfall._waterfallStages = stages;
+            chartWaterfall.update();
+
+            const st = stages[targetIdx];
+            renderWaterfallStageCards(stages, targetIdx);
+            document.getElementById('waterfall-live-total').innerText = `누적 ${st.cum.toLocaleString()}십억`;
+            document.getElementById('waterfall-step-text').innerText = `🌊 ${st.desc}`;
+            document.getElementById('waterfall-step-badge').innerText = targetIdx < 5 ? `단계: ${targetIdx + 1} / 6` : '🎉 최종 수렴 완료';
+        }
+
+        function stepWaterfallNext() {
+            const nextIdx = currentWaterfallStep >= 5 ? 0 : currentWaterfallStep + 1;
+            jumpToWaterfallStage(nextIdx);
+        }
+
+        function renderWaterfallStatic(ind, demand, prodSum) {
+            if (waterfallTimer) {
+                clearInterval(waterfallTimer);
+                waterfallTimer = null;
+            }
+            currentWaterfallStep = 5;
+            const stages = computeWaterfallRounds(ind, demand, prodSum);
+            updateWaterfallSupportingCards(ind, demand, prodSum, stages);
+            renderWaterfallStageCards(stages, 5);
+
+            document.getElementById('waterfall-live-total').innerText = `누적 ${prodSum.toLocaleString()}십억`;
+            document.getElementById('waterfall-step-text').innerText =
+                `💡 최초 ${demand.toLocaleString()}십억원 투입 → 1차(+${stages[1].delta.toLocaleString()}) → 2차(+${stages[2].delta.toLocaleString()}) → 총 ${prodSum.toLocaleString()}십억원 (${ind.prod.toFixed(2)}배) 수렴 완료!`;
+            document.getElementById('waterfall-step-badge').innerText = '전체 완료';
+
+            if (chartWaterfall) {
+                chartWaterfall.options.scales.y.max = Math.ceil(prodSum * 1.14);
+                chartWaterfall.data.labels = stages.map(s => s.label);
+                chartWaterfall.data.datasets[0].data = stages.map(s => s.range);
+                chartWaterfall.data.datasets[0].backgroundColor = stages.map(s => s.color);
+                chartWaterfall._waterfallStages = stages;
+                chartWaterfall.update();
+            }
+        }
+
+        function playWaterfallAnimation() {
+            const { ind, demand, prodSum } = lastCalcState;
+            if (!ind || !chartWaterfall) return;
+
+            if (waterfallTimer) {
+                clearInterval(waterfallTimer);
+                waterfallTimer = null;
+            }
+
+            const btn = document.getElementById('btn-play-waterfall');
+            if (btn) btn.innerHTML = '<span>⏳ 승수 확산 중...</span>';
+
+            const stages = computeWaterfallRounds(ind, demand, prodSum);
+            chartWaterfall.options.scales.y.max = Math.ceil(prodSum * 1.14);
+            chartWaterfall.data.labels = stages.map(s => s.label);
+            chartWaterfall.data.datasets[0].data = stages.map(() => null);
+            chartWaterfall.data.datasets[0].backgroundColor = stages.map(s => s.color);
+            chartWaterfall._waterfallStages = stages;
+            chartWaterfall.update('none');
+
+            let step = 0;
+            function revealStep(idx) {
+                currentWaterfallStep = idx;
+                const st = stages[idx];
+                chartWaterfall.data.datasets[0].data[idx] = st.range;
+                chartWaterfall.update();
+
+                renderWaterfallStageCards(stages, idx);
+                document.getElementById('waterfall-live-total').innerText = `누적 ${st.cum.toLocaleString()}십억`;
+                document.getElementById('waterfall-step-text').innerText = `🌊 ${st.desc}`;
+                document.getElementById('waterfall-step-badge').innerText = idx < 5 ? `진행 단계: ${idx + 1} / 6` : '🎉 최종 수렴 완료';
+            }
+
+            revealStep(0);
+            waterfallTimer = setInterval(() => {
+                step++;
+                if (step < stages.length) {
+                    revealStep(step);
+                } else {
+                    clearInterval(waterfallTimer);
+                    waterfallTimer = null;
+                    if (btn) btn.innerHTML = '<span>▶ 시뮬레이션 재생</span>';
+                }
+            }, 560);
+        }
+
+        // ==========================================
+        // 4. HIERARCHICAL MARKETMAP TREEMAP & CHARTS
+        // ==========================================
+        function setTreemapMetric(metric) {
+            currentTreemapMetric = metric;
+            ['prod', 'val', 'emp'].forEach(m => {
+                const btn = document.getElementById(`btn-metric-${m}`);
+                if (!btn) return;
+                btn.className = m === metric
+                    ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition'
+                    : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+            });
+            if (lastCalcState.ind) {
+                const { ind, demand, prodSum, valueSum, empSum } = lastCalcState;
+                renderTreemap(ind, demand, prodSum, valueSum, empSum);
+            }
+        }
+
+        function setUpstreamView(mode) {
+            currentUpstreamViewMode = mode;
+            const treeWrap = document.getElementById('treemap-wrapper');
+            const barWrap = document.getElementById('barchart-wrapper');
+            const btnTree = document.getElementById('btn-view-treemap');
+            const btnBar = document.getElementById('btn-view-bar');
+
+            if (mode === 'treemap') {
+                treeWrap.classList.remove('hidden');
+                barWrap.classList.add('hidden');
+                btnTree.className = 'px-2.5 py-1 rounded-md bg-brand-600 text-white shadow-sm transition';
+                btnBar.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+                if (lastCalcState.ind) {
+                    const { ind, demand, prodSum, valueSum, empSum } = lastCalcState;
+                    renderTreemap(ind, demand, prodSum, valueSum, empSum);
+                }
+            } else {
+                treeWrap.classList.add('hidden');
+                barWrap.classList.remove('hidden');
+                btnTree.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+                btnBar.className = 'px-2.5 py-1 rounded-md bg-brand-600 text-white shadow-sm transition';
+                if (chartUpstream) chartUpstream.resize();
+            }
+        }
+
+        function computeSpilloverDistribution(targetInd, demand, prodSum, valueSum, empSum) {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            const totalMetricVal = currentTreemapMetric === 'prod'
+                ? prodSum
+                : (currentTreemapMetric === 'val' ? valueSum : empSum);
+
+            const directBase = currentTreemapMetric === 'prod'
+                ? demand * 1.05
+                : (currentTreemapMetric === 'val' ? demand * targetInd.val * 0.72 : (demand / 10) * targetInd.emp * 0.68);
+            const directShare = Math.min(0.62, Math.max(0.26, directBase / Math.max(1, totalMetricVal)));
+            const indirectPool = totalMetricVal * (1 - directShare);
+
+            const customHints = upstreamMap[targetInd.id] || [];
+            const others = list.filter(x => x.id !== targetInd.id);
+
+            let weightSum = 0;
+            const rawWeights = others.map(item => {
+                let w = (item.forw * 0.65 + item.back * 0.35);
+                if (item.sector === targetInd.sector) w *= 1.45;
+                if (currentTreemapMetric === 'val') w *= (0.6 + item.val);
+                if (currentTreemapMetric === 'emp') w *= (0.4 + item.emp / 8);
+
+                const hint = customHints.find(h =>
+                    item.name.includes(h.name.slice(0, 2)) || h.name.includes(item.name.slice(0, 2))
+                );
+                if (hint) w += hint.ratio * 4.5;
+
+                weightSum += w;
+                return { item, w };
+            });
+
+            const results = [
+                {
+                    ...targetInd,
+                    isTarget: true,
+                    metricVal: totalMetricVal * directShare,
+                    sharePct: directShare * 100
+                }
+            ];
+
+            rawWeights.forEach(({ item, w }) => {
+                const val = weightSum > 0 ? (indirectPool * (w / weightSum)) : 0;
+                results.push({
+                    ...item,
+                    isTarget: false,
+                    metricVal: val,
+                    sharePct: totalMetricVal > 0 ? (val / totalMetricVal) * 100 : 0
+                });
+            });
+
+            return results;
+        }
+
+        function getTileColor(nodeData, maxIndirectShare) {
+            if (nodeData.isTarget) return '#1d4ed8';
+            const ratio = maxIndirectShare > 0 ? nodeData.sharePct / maxIndirectShare : 0;
+            if (ratio >= 0.72) return '#b91c1c';
+            if (ratio >= 0.45) return '#dc2626';
+            if (ratio >= 0.25) return '#64748b';
+            if (ratio >= 0.14) return '#334155';
+            return '#1e293b';
+        }
+
+        function renderTreemap(ind, demand, prodSum, valueSum, empSum) {
+            const container = document.getElementById('treemap-container');
+            const tooltip = document.getElementById('treemap-tooltip');
+            if (!container || currentUpstreamViewMode !== 'treemap') return;
+
+            const width = container.clientWidth || 900;
+            const height = container.clientHeight || 440;
+            const items = computeSpilloverDistribution(ind, demand, prodSum, valueSum, empSum);
+
+            const maxIndirectShare = Math.max(
+                0.01,
+                ...items.filter(x => !x.isTarget).map(x => x.sharePct)
+            );
+
+            const sectorMap = new Map();
+            items.forEach(it => {
+                if (!sectorMap.has(it.sector)) sectorMap.set(it.sector, []);
+                sectorMap.get(it.sector).push(it);
+            });
+
+            const hierarchyData = {
+                name: 'root',
+                children: Array.from(sectorMap.entries()).map(([sectorName, children]) => ({
+                    name: sectorName,
+                    children
+                }))
+            };
+
+            const root = d3.hierarchy(hierarchyData)
+                .sum(d => Math.max(0.1, d.metricVal || 0))
+                .sort((a, b) => b.value - a.value);
+
+            d3.treemap()
+                .size([width, height])
+                .paddingOuter(3)
+                .paddingTop(19)
+                .paddingInner(2)
+                .round(true)(root);
+
+            const unitLabel = currentTreemapMetric === 'emp' ? '명' : '십억원';
+            const isNewTarget = lastTargetIndustryId !== ind.id;
+
+            const existingSectors = new Map();
+            container.querySelectorAll('.treemap-sector').forEach(el => {
+                existingSectors.set(el.getAttribute('data-sector'), el);
+            });
+
+            const activeSectorNames = new Set();
+            (root.children || []).forEach(secNode => {
+                const sName = secNode.data.name;
+                activeSectorNames.add(sName);
+                let secEl = existingSectors.get(sName);
+                if (!secEl) {
+                    secEl = document.createElement('div');
+                    secEl.className = 'treemap-sector absolute bg-slate-950/90 border border-slate-700/80 rounded-md overflow-hidden';
+                    secEl.setAttribute('data-sector', sName);
+                    secEl.innerHTML = `<div class="px-1.5 py-0.5 text-[10px] font-bold text-slate-300 truncate bg-slate-900/95 border-b border-slate-800">${sName}</div>`;
+                    container.appendChild(secEl);
+                }
+                secEl.style.left = `${secNode.x0}px`;
+                secEl.style.top = `${secNode.y0}px`;
+                secEl.style.width = `${Math.max(0, secNode.x1 - secNode.x0)}px`;
+                secEl.style.height = `${Math.max(0, secNode.y1 - secNode.y0)}px`;
+            });
+
+            existingSectors.forEach((el, key) => {
+                if (!activeSectorNames.has(key)) el.remove();
+            });
+
+            const existingNodes = new Map();
+            container.querySelectorAll('.treemap-node').forEach(el => {
+                existingNodes.set(el.getAttribute('data-id'), el);
+            });
+
+            const activeNodeIds = new Set();
+            root.leaves().forEach(leaf => {
+                const d = leaf.data;
+                activeNodeIds.add(d.id);
+
+                const w = Math.max(0, leaf.x1 - leaf.x0);
+                const h = Math.max(0, leaf.y1 - leaf.y0);
+                let nodeEl = existingNodes.get(d.id);
+
+                if (!nodeEl) {
+                    nodeEl = document.createElement('div');
+                    nodeEl.setAttribute('data-id', d.id);
+                    container.appendChild(nodeEl);
+                }
+
+                const bg = getTileColor(d, maxIndirectShare);
+                nodeEl.className = `treemap-node absolute rounded-sm cursor-pointer flex flex-col items-center justify-center text-center px-1.5 overflow-hidden border border-slate-950/40 text-white ${d.isTarget && isNewTarget ? 'treemap-target-pulse' : ''}`;
+                nodeEl.style.left = `${leaf.x0}px`;
+                nodeEl.style.top = `${leaf.y0}px`;
+                nodeEl.style.width = `${w}px`;
+                nodeEl.style.height = `${h}px`;
+                nodeEl.style.backgroundColor = bg;
+
+                // Proportional typography scaling based on tile dimensions
+                const charCount = Math.max(3, d.name.length);
+                const maxByWidth = (w * 0.84) / (charCount * 0.78);
+                const maxByHeight = h * 0.27;
+                const titleFontPx = Math.max(9, Math.min(30, Math.floor(Math.min(maxByWidth, maxByHeight))));
+                const pctFontPx = Math.max(8, Math.min(21, Math.floor(titleFontPx * 0.78)));
+                const subFontPx = Math.max(9, Math.min(13, Math.floor(titleFontPx * 0.52)));
+
+                if (w >= 135 && h >= 86) {
+                    nodeEl.innerHTML = `
+                        <div style="font-size:${titleFontPx}px" class="font-extrabold leading-tight truncate w-full drop-shadow-xs">${d.name}</div>
+                        <div style="font-size:${pctFontPx}px" class="font-mono font-extrabold text-white/95 leading-tight mt-0.5">${d.sharePct.toFixed(1)}%</div>
+                        <div style="font-size:${subFontPx}px" class="font-mono text-white/75 mt-0.5 truncate w-full">${Math.round(d.metricVal).toLocaleString()} ${unitLabel}</div>
+                    `;
+                } else if (w >= 64 && h >= 40) {
+                    nodeEl.innerHTML = `
+                        <div style="font-size:${titleFontPx}px" class="font-extrabold leading-tight truncate w-full drop-shadow-xs">${d.name}</div>
+                        <div style="font-size:${pctFontPx}px" class="font-mono font-bold text-white/90 leading-tight mt-0.5">${d.sharePct.toFixed(1)}%</div>
+                    `;
+                } else if (w >= 38 && h >= 22) {
+                    nodeEl.innerHTML = `
+                        <div style="font-size:${Math.max(8, titleFontPx)}px" class="font-bold leading-none truncate w-full">${d.name}</div>
+                        <div style="font-size:${Math.max(7, pctFontPx)}px" class="font-mono text-white/85 leading-none mt-0.5">${d.sharePct.toFixed(1)}%</div>
+                    `;
+                } else {
+                    nodeEl.innerHTML = '';
+                }
+
+                nodeEl.onclick = () => {
+                    const sel = document.getElementById('select-industry');
+                    const wfSel = document.getElementById('wf-select-industry');
+                    if (sel && sel.value !== d.id) {
+                        sel.value = d.id;
+                        if (wfSel) wfSel.value = d.id;
+                        runSimulation();
+                    }
+                };
+
+                nodeEl.onmousemove = (e) => {
+                    if (!tooltip) return;
+                    tooltip.classList.remove('hidden');
+                    tooltip.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 border-b border-slate-700 pb-1">
+                            <span class="font-extrabold text-white">${d.name}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded ${d.isTarget ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">${d.isTarget ? '진원지' : d.sector}</span>
+                        </div>
+                        <div class="text-slate-300">파급 규모: <strong class="text-white font-mono">${Math.round(d.metricVal).toLocaleString()} ${unitLabel}</strong></div>
+                        <div class="text-slate-300">전체 비중: <strong class="text-amber-300 font-mono">${d.sharePct.toFixed(2)}%</strong></div>
+                        <div class="text-[10px] text-slate-400 pt-0.5">생산계수 ${d.prod.toFixed(2)} | 영향 ${d.back.toFixed(2)} | 감응 ${d.forw.toFixed(2)}</div>
+                    `;
+                    const x = Math.min(window.innerWidth - 220, e.clientX + 14);
+                    const y = Math.min(window.innerHeight - 130, e.clientY + 14);
+                    tooltip.style.left = `${x}px`;
+                    tooltip.style.top = `${y}px`;
+                };
+
+                nodeEl.onmouseleave = () => {
+                    if (tooltip) tooltip.classList.add('hidden');
+                };
+            });
+
+            existingNodes.forEach((el, id) => {
+                if (!activeNodeIds.has(id)) el.remove();
+            });
+        }
+
+        function initCharts() {
+            const ctxUp = document.getElementById('chart-upstream');
+            if (ctxUp) {
+                chartUpstream = new Chart(ctxUp, {
+                    type: 'bar',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: '연관 산업 생산유발액 (십억원)',
+                            data: [],
+                            backgroundColor: '#2563eb',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+                            y: { grid: { display: false }, ticks: { font: { size: 11, weight: 'bold' } } }
+                        }
+                    }
+                });
+            }
+
+            const ctxQuad = document.getElementById('chart-quadrant');
+            if (ctxQuad) {
+                chartQuadrant = new Chart(ctxQuad, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [
+                            {
+                                label: '선택 산업',
+                                data: [],
+                                backgroundColor: '#2563eb',
+                                borderColor: '#ffffff',
+                                borderWidth: 2,
+                                pointRadius: 9,
+                                pointHoverRadius: 11
+                            },
+                            {
+                                label: '타 산업군',
+                                data: [],
+                                backgroundColor: 'rgba(148, 163, 184, 0.55)',
+                                pointRadius: 4.5
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.raw.name}: 영향 ${ctx.raw.x.toFixed(2)}, 감응 ${ctx.raw.y.toFixed(2)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                min: 0.5,
+                                max: 1.5,
+                                title: { display: true, text: '영향력계수 (후방연쇄)', font: { size: 10, weight: 'bold' } },
+                                grid: {
+                                    color: (c) => c.tick.value === 1 ? '#64748b' : '#f1f5f9',
+                                    lineWidth: (c) => c.tick.value === 1 ? 1.5 : 1
+                                }
+                            },
+                            y: {
+                                min: 0.4,
+                                max: 2.3,
+                                title: { display: true, text: '감응도계수 (전방연쇄)', font: { size: 10, weight: 'bold' } },
+                                grid: {
+                                    color: (c) => c.tick.value === 1 ? '#64748b' : '#f1f5f9',
+                                    lineWidth: (c) => c.tick.value === 1 ? 1.5 : 1
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const ctxWf = document.getElementById('chart-waterfall');
+            if (ctxWf) {
+                const connectorPlugin = {
+                    id: 'waterfallConnector',
+                    afterDatasetsDraw(chart) {
+                        const meta = chart.getDatasetMeta(0);
+                        const data = chart.data.datasets[0].data;
+                        if (!meta || !meta.data) return;
+
+                        const { ctx } = chart;
+                        ctx.save();
+                        ctx.strokeStyle = '#94a3b8';
+                        ctx.lineWidth = 1.25;
+                        ctx.setLineDash([4, 3]);
+
+                        for (let i = 0; i < meta.data.length - 1; i++) {
+                            const currBar = meta.data[i];
+                            const nextBar = meta.data[i + 1];
+                            if (!currBar || !nextBar || !data[i] || !data[i + 1]) continue;
+
+                            const yTop = currBar.y;
+                            const xStart = currBar.x + currBar.width / 2;
+                            const xEnd = nextBar.x - nextBar.width / 2;
+
+                            ctx.beginPath();
+                            ctx.moveTo(xStart, yTop);
+                            ctx.lineTo(xEnd, yTop);
+                            ctx.stroke();
+                        }
+                        ctx.restore();
+                    }
+                };
+
+                chartWaterfall = new Chart(ctxWf, {
+                    type: 'bar',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: '라운드별 파급액 (십억원)',
+                            data: [],
+                            backgroundColor: [],
+                            borderRadius: 6,
+                            borderSkipped: false,
+                            barPercentage: 0.58
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 420 },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const stages = ctx.chart._waterfallStages || [];
+                                        const st = stages[ctx.dataIndex];
+                                        if (!st) return '';
+                                        const prefix = ctx.dataIndex === 0 || ctx.dataIndex === 5 ? '' : '+';
+                                        return [
+                                            `단계 기여분: ${prefix}${st.delta.toLocaleString()} 십억원`,
+                                            `누적 파급총액: ${st.cum.toLocaleString()} 십억원`
+                                        ];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: { size: 11, weight: 'bold' }, color: '#334155' }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: {
+                                    font: { size: 10 },
+                                    callback: (v) => `${Number(v).toLocaleString()}`
+                                }
+                            }
+                        }
+                    },
+                    plugins: [connectorPlugin]
+                });
+            }
+
+            const ctxPort = document.getElementById('chart-portfolio-compare');
+            if (ctxPort) {
+                chartPortfolioCompare = new Chart(ctxPort, {
+                    type: 'bar',
+                    data: {
+                        labels: [],
+                        datasets: [
+                            {
+                                label: '생산유발액 (십억원)',
+                                data: [],
+                                backgroundColor: '#2563eb',
+                                borderRadius: 4,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: '부가가치유발 (십억원)',
+                                data: [],
+                                backgroundColor: '#10b981',
+                                borderRadius: 4,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: '고용유발 (명)',
+                                data: [],
+                                backgroundColor: '#f59e0b',
+                                borderRadius: 4,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                        },
+                        scales: {
+                            y: {
+                                type: 'linear',
+                                position: 'left',
+                                beginAtZero: true,
+                                ticks: { font: { size: 10 } }
+                            },
+                            y1: {
+                                type: 'linear',
+                                position: 'right',
+                                beginAtZero: true,
+                                grid: { drawOnChartArea: false },
+                                ticks: { font: { size: 10 } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function updateCharts(ind, demand, prodSum) {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+
+            if (chartUpstream) {
+                const dist = computeSpilloverDistribution(ind, demand, prodSum, demand * ind.val, (demand / 10) * ind.emp)
+                    .filter(x => !x.isTarget)
+                    .sort((a, b) => b.metricVal - a.metricVal)
+                    .slice(0, 5);
+
+                chartUpstream.data.labels = dist.map(d => d.name);
+                chartUpstream.data.datasets[0].data = dist.map(d => Math.round(d.metricVal));
+                chartUpstream.update();
+            }
+
+            if (chartQuadrant) {
+                const others = list.filter(x => x.id !== ind.id).map(x => ({ x: x.back, y: x.forw, name: x.name }));
+                chartQuadrant.data.datasets[0].data = [{ x: ind.back, y: ind.forw, name: ind.name }];
+                chartQuadrant.data.datasets[1].data = others;
+                chartQuadrant.update();
+            }
+        }
+
+        // ==========================================
+        // 5. UNIFIED MULTI-INDUSTRY PORTFOLIO & MATRIX ENGINE
+        // ==========================================
+        function onPortfolioCategoryChange(cat) {
+            currentCategory = cat;
+            const singleCat = document.getElementById('select-category');
+            const wfCat = document.getElementById('wf-select-category');
+            if (singleCat) singleCat.value = cat;
+            if (wfCat) wfCat.value = cat;
+
+            initIndustryDropdowns();
+            runSimulation();
+            renderPortfolioView();
+        }
+
+        function updateMaxBudget(rawVal) {
+            const val = Math.max(100, Number(rawVal) || 100);
+            totalMaxBudget = val;
+            const krwLabel = document.getElementById('max-budget-krw-label');
+            if (krwLabel) krwLabel.innerText = formatKrwText(val);
+            renderPortfolioView();
+        }
+
+        function setMaxBudgetPreset(val) {
+            const input = document.getElementById('input-max-budget');
+            if (input) input.value = val;
+            updateMaxBudget(val);
+        }
+
+        function onPortfolioRowInput(indId, mode, rawVal) {
+            if (!portfolioDemandInputs[currentCategory]) {
+                portfolioDemandInputs[currentCategory] = {};
+            }
+            const map = portfolioDemandInputs[currentCategory];
+
+            if (mode === 'pct') {
+                const pct = Math.max(0, Math.min(100, Number(rawVal) || 0));
+                const amt = Math.round((totalMaxBudget * pct) / 100);
+                if (amt > 0) map[indId] = amt;
+                else delete map[indId];
+            } else {
+                const amt = Math.max(0, Number(rawVal) || 0);
+                if (amt > 0) map[indId] = amt;
+                else delete map[indId];
+            }
+            renderPortfolioView();
+        }
+
+        function distributePortfolioEqually() {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            const map = portfolioDemandInputs[currentCategory] || {};
+            let activeIds = list.filter(x => (map[x.id] || 0) > 0).map(x => x.id);
+
+            if (activeIds.length === 0) {
+                activeIds = list.slice(0, Math.min(4, list.length)).map(x => x.id);
+            }
+
+            const n = activeIds.length;
+            const base = Math.floor(totalMaxBudget / n);
+            let rem = totalMaxBudget - base * n;
+            const nextMap = {};
+            activeIds.forEach((id, idx) => {
+                nextMap[id] = base + (idx < rem ? 1 : 0);
+            });
+            portfolioDemandInputs[currentCategory] = nextMap;
+            renderPortfolioView();
+        }
+
+        function fillPortfolioRemaining() {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            if (!portfolioDemandInputs[currentCategory]) portfolioDemandInputs[currentCategory] = {};
+            const map = portfolioDemandInputs[currentCategory];
+
+            const allocated = list.reduce((sum, item) => sum + (map[item.id] || 0), 0);
+            const diff = totalMaxBudget - allocated;
+            if (diff === 0) return;
+
+            const activeItems = list.filter(x => (map[x.id] || 0) > 0);
+            const targetItem = activeItems.length > 0 ? activeItems[activeItems.length - 1] : list[0];
+            if (!targetItem) return;
+
+            const nextVal = Math.max(0, (map[targetItem.id] || 0) + diff);
+            if (nextVal > 0) map[targetItem.id] = nextVal;
+            else delete map[targetItem.id];
+
+            renderPortfolioView();
+        }
+
+        function applyPortfolioPreset(presetType) {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            let targets = [];
+            if (presetType === 'tech') {
+                targets = list.filter(x => ['M11', 'M13', 'M14', 'M15', 'C03', 'S01', 'S04', 'S05'].includes(x.id));
+            } else {
+                targets = list.filter(x => ['M08', 'M19', 'M20', 'M22', 'C06', 'C07', 'S08', 'S12'].includes(x.id));
+            }
+            if (targets.length === 0) targets = list.slice(0, Math.min(3, list.length));
+
+            const n = targets.length;
+            const base = Math.floor(totalMaxBudget / n);
+            let rem = totalMaxBudget - base * n;
+            const nextMap = {};
+            targets.forEach((item, idx) => {
+                nextMap[item.id] = base + (idx < rem ? 1 : 0);
+            });
+            portfolioDemandInputs[currentCategory] = nextMap;
+            renderPortfolioView();
+        }
+
+        function clearAllPortfolioInputs() {
+            portfolioDemandInputs[currentCategory] = {};
+            renderPortfolioView();
+        }
+
+        function sortPortfolioBy(key) {
+            if (portfolioSortState.key === key) {
+                portfolioSortState.dir = portfolioSortState.dir === 'desc' ? 'asc' : 'desc';
+            } else {
+                portfolioSortState.key = key;
+                portfolioSortState.dir = (key === 'id' || key === 'name' || key === 'tag') ? 'asc' : 'desc';
+            }
+            renderPortfolioView();
+        }
+
+        function resetPortfolioSort() {
+            portfolioSortState = { key: 'demand', dir: 'desc' };
+            renderPortfolioView();
+        }
+
+        function renderPortfolioView() {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            const map = portfolioDemandInputs[currentCategory] || {};
+
+            const enriched = list.map(item => {
+                const demand = Number(map[item.id]) || 0;
+                const sharePct = totalMaxBudget > 0 ? (demand / totalMaxBudget) * 100 : 0;
+                const prodTotal = Math.round(demand * item.prod);
+                const valTotal = Math.round(demand * item.val);
+                const empTotal = Math.round((demand / 10) * item.emp);
+                const cls = getIndustryClassification(item);
+                return {
+                    ...item,
+                    demand,
+                    sharePct,
+                    prodTotal,
+                    valTotal,
+                    empTotal,
+                    tag: cls.label,
+                    badgeClass: cls.badgeClass
+                };
+            });
+
+            const activeItems = enriched.filter(x => x.demand > 0).sort((a, b) => b.demand - a.demand);
+            const totalAllocated = activeItems.reduce((s, x) => s + x.demand, 0);
+            const totalPct = totalMaxBudget > 0 ? (totalAllocated / totalMaxBudget) * 100 : 0;
+            const diff = totalMaxBudget - totalAllocated;
+
+            const totalProd = activeItems.reduce((s, x) => s + x.prodTotal, 0);
+            const totalVal = activeItems.reduce((s, x) => s + x.valTotal, 0);
+            const totalEmp = activeItems.reduce((s, x) => s + x.empTotal, 0);
+
+            const activeBadge = document.getElementById('portfolio-active-badge');
+            if (activeBadge) activeBadge.innerText = `투입 ${activeItems.length} / ${list.length}개 산업`;
+
+            const allocSummary = document.getElementById('budget-allocated-summary');
+            if (allocSummary) {
+                allocSummary.innerText = `현재 배정 합계: ${totalAllocated.toLocaleString()} / ${totalMaxBudget.toLocaleString()} 십억원 (${totalPct.toFixed(1)}%)`;
+            }
+
+            const barEl = document.getElementById('budget-allocation-bar');
+            if (barEl) {
+                const denom = Math.max(totalMaxBudget, totalAllocated, 1);
+                let segHtml = activeItems.map((item, idx) => {
+                    const w = (item.demand / denom) * 100;
+                    const color = PORTFOLIO_PALETTE[idx % PORTFOLIO_PALETTE.length];
+                    return `<div style="width:${w.toFixed(2)}%; background-color:${color}" title="${item.name}: ${item.demand.toLocaleString()}십억 (${item.sharePct.toFixed(1)}%)" class="h-full rounded-xs transition-all duration-300 flex items-center justify-center text-[10px] font-extrabold text-white overflow-hidden px-1">${w >= 9 ? `${item.name.slice(0, 4)} ${item.sharePct.toFixed(0)}%` : ''}</div>`;
+                }).join('');
+
+                if (diff > 0) {
+                    const remW = (diff / denom) * 100;
+                    segHtml += `<div style="width:${remW.toFixed(2)}%" class="h-full bg-slate-300/70 rounded-xs flex items-center justify-center text-[10px] font-bold text-slate-600 overflow-hidden">${remW >= 10 ? `미배정 ${(100 - totalPct).toFixed(0)}%` : ''}</div>`;
+                }
+                barEl.innerHTML = segHtml;
+            }
+
+            const bannerEl = document.getElementById('budget-status-banner');
+            const fillBtn = document.getElementById('btn-fill-remaining');
+            if (bannerEl) {
+                if (diff > 0) {
+                    bannerEl.className = 'px-3.5 py-2.5 rounded-lg text-xs font-bold border bg-amber-50 border-amber-200 text-amber-800';
+                    bannerEl.innerText = `⚠️ 최대 예산(100%) 대비 ${diff.toLocaleString()}십억원 (${(100 - totalPct).toFixed(1)}%)이 부족합니다. 하단 표에서 산업별 비중(%)이나 투입액(십억원)을 추가하거나 [부족분 자동 채우기]를 누르세요.`;
+                    if (fillBtn) fillBtn.disabled = false;
+                } else if (diff === 0) {
+                    bannerEl.className = 'px-3.5 py-2.5 rounded-lg text-xs font-bold border bg-emerald-50 border-emerald-200 text-emerald-800';
+                    bannerEl.innerText = `✅ 최대 총 예산 ${totalMaxBudget.toLocaleString()}십억원 (100.0%)이 오차 없이 정확히 배분되었습니다.`;
+                    if (fillBtn) fillBtn.disabled = true;
+                } else {
+                    bannerEl.className = 'px-3.5 py-2.5 rounded-lg text-xs font-bold border bg-rose-50 border-rose-200 text-rose-800';
+                    bannerEl.innerText = `🚨 최대 총 예산을 ${Math.abs(diff).toLocaleString()}십억원 (${(totalPct - 100).toFixed(1)}%) 초과했습니다. 투입 금액을 조정해 주세요.`;
+                    if (fillBtn) fillBtn.disabled = false;
+                }
+            }
+
+            const elDemand = document.getElementById('port-kpi-demand');
+            if (elDemand) {
+                elDemand.innerText = totalAllocated.toLocaleString();
+                document.getElementById('port-kpi-pct').innerText = `예산의 ${totalPct.toFixed(1)}%`;
+                document.getElementById('port-kpi-prod').innerText = totalProd.toLocaleString();
+                document.getElementById('port-kpi-prod-mult').innerText = `평균 ${totalAllocated > 0 ? (totalProd / totalAllocated).toFixed(2) : '0.00'}배`;
+                document.getElementById('port-kpi-val').innerText = totalVal.toLocaleString();
+                document.getElementById('port-kpi-val-rate').innerText = `유발률 ${totalAllocated > 0 ? ((totalVal / totalAllocated) * 100).toFixed(1) : '0.0'}%`;
+                document.getElementById('port-kpi-emp').innerText = totalEmp.toLocaleString();
+                document.getElementById('port-kpi-emp-avg').innerText = `${totalAllocated > 0 ? ((totalEmp / totalAllocated) * 10).toFixed(1) : '0.0'}명 / 10억`;
+            }
+
+            const areaBarsEl = document.getElementById('portfolio-area-bars');
+            const verdictEl = document.getElementById('portfolio-verdict');
+
+            if (activeItems.length > 0) {
+                const byProd = [...activeItems].sort((a, b) => b.prodTotal - a.prodTotal);
+                const byVal = [...activeItems].sort((a, b) => b.valTotal - a.valTotal);
+                const byEmp = [...activeItems].sort((a, b) => b.empTotal - a.empTotal);
+
+                document.getElementById('winner-prod-val').innerText = byProd[0].name;
+                document.getElementById('winner-prod-sub').innerText = `${byProd[0].prodTotal.toLocaleString()}십억`;
+                document.getElementById('winner-value-val').innerText = byVal[0].name;
+                document.getElementById('winner-value-sub').innerText = `${byVal[0].valTotal.toLocaleString()}십억`;
+                document.getElementById('winner-emp-val').innerText = byEmp[0].name;
+                document.getElementById('winner-emp-sub').innerText = `${byEmp[0].empTotal.toLocaleString()}명`;
+
+                const maxProd = Math.max(1, ...activeItems.map(x => x.prodTotal));
+                if (areaBarsEl) {
+                    areaBarsEl.innerHTML = activeItems.map((item, idx) => {
+                        const color = PORTFOLIO_PALETTE[idx % PORTFOLIO_PALETTE.length];
+                        const totalW = (item.prodTotal / maxProd) * 100;
+                        const directW = item.prodTotal > 0 ? (item.demand / item.prodTotal) * 100 : 0;
+                        const spillW = Math.max(0, 100 - directW);
+                        return `
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="font-bold text-slate-800 truncate">${item.name} <span class="text-slate-400 font-normal">(${item.sharePct.toFixed(1)}%)</span></span>
+                                    <span class="font-mono font-bold text-slate-700">${item.prodTotal.toLocaleString()}십억</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-100 rounded overflow-hidden">
+                                    <div style="width:${totalW.toFixed(1)}%" class="h-full flex">
+                                        <div style="width:${directW.toFixed(1)}%" class="bg-slate-800 h-full"></div>
+                                        <div style="width:${spillW.toFixed(1)}%; background-color:${color}" class="h-full"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                if (verdictEl) {
+                    verdictEl.innerHTML = `<strong>📌 포트폴리오 진단:</strong> 총 <strong>${activeItems.length}개</strong> 산업에 <strong>${totalAllocated.toLocaleString()}십억원</strong> 배정 시 생산유발 1위는 <strong>${byProd[0].name}</strong>(${byProd[0].prodTotal.toLocaleString()}십억), 고용창출 1위는 <strong>${byEmp[0].name}</strong>(${byEmp[0].empTotal.toLocaleString()}명)입니다.`;
+                }
+
+                if (chartPortfolioCompare) {
+                    const topChartItems = activeItems.slice(0, 8);
+                    chartPortfolioCompare.data.labels = topChartItems.map(x => x.name.slice(0, 7));
+                    chartPortfolioCompare.data.datasets[0].data = topChartItems.map(x => x.prodTotal);
+                    chartPortfolioCompare.data.datasets[1].data = topChartItems.map(x => x.valTotal);
+                    chartPortfolioCompare.data.datasets[2].data = topChartItems.map(x => x.empTotal);
+                    chartPortfolioCompare.update();
+                }
+            } else {
+                document.getElementById('winner-prod-val').innerText = '-';
+                document.getElementById('winner-prod-sub').innerText = '투입 없음';
+                document.getElementById('winner-value-val').innerText = '-';
+                document.getElementById('winner-value-sub').innerText = '투입 없음';
+                document.getElementById('winner-emp-val').innerText = '-';
+                document.getElementById('winner-emp-sub').innerText = '투입 없음';
+                if (areaBarsEl) areaBarsEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">하단 표에서 1개 이상의 산업에 예산 비중(%) 또는 투입액(십억원)을 입력해 주세요.</div>';
+                if (verdictEl) verdictEl.innerHTML = '<strong>📌 안내:</strong> 현재 배정된 예산이 없습니다. 상단 패키지 버튼이나 하단 표 입력란을 이용해 보세요.';
+                if (chartPortfolioCompare) {
+                    chartPortfolioCompare.data.labels = [];
+                    chartPortfolioCompare.data.datasets.forEach(ds => ds.data = []);
+                    chartPortfolioCompare.update();
+                }
+            }
+
+            const onlyActive = document.getElementById('filter-active-only')?.checked || false;
+            const keyword = (document.getElementById('table-search')?.value || '').trim().toLowerCase();
+
+            let filtered = enriched.filter(item => {
+                if (onlyActive && item.demand <= 0) return false;
+                if (keyword) {
+                    return item.name.toLowerCase().includes(keyword) ||
+                           item.id.toLowerCase().includes(keyword) ||
+                           item.tag.toLowerCase().includes(keyword);
+                }
+                return true;
+            });
+
+            const { key, dir } = portfolioSortState;
+            const mult = dir === 'asc' ? 1 : -1;
+            filtered.sort((a, b) => {
+                const va = a[key];
+                const vb = b[key];
+                if (typeof va === 'string') return va.localeCompare(vb, 'ko') * mult;
+                return (va - vb) * mult;
+            });
+
+            const colLabels = {
+                id: '코드', name: '산업명', sharePct: '예산 비중', demand: '투입액',
+                prodTotal: '생산유발액', valTotal: '부가가치유발', empTotal: '고용유발',
+                prod: '생산계수', val: '부가계수', emp: '고용계수', back: '영향력계수', tag: '산업 유형'
+            };
+            const sortBadge = document.getElementById('matrix-sort-badge');
+            if (sortBadge) {
+                sortBadge.innerText = `정렬: ${colLabels[key] || key} ${dir === 'asc' ? '오름차순 ▲' : '내림차순 ▼'}`;
+            }
+
+            Object.keys(colLabels).forEach(k => {
+                const iconEl = document.getElementById(`sort-icon-${k}`);
+                if (!iconEl) return;
+                if (k === key) {
+                    iconEl.innerText = dir === 'asc' ? '▲' : '▼';
+                    iconEl.className = 'text-brand-600 ml-0.5 text-[10px] font-extrabold';
+                } else {
+                    iconEl.innerText = '⇅';
+                    iconEl.className = 'text-slate-400 ml-0.5 text-[10px]';
+                }
+            });
+
+            const tbody = document.getElementById('portfolio-table-body');
+            if (tbody) {
+                tbody.innerHTML = filtered.map(item => {
+                    const isActive = item.demand > 0;
+                    return `
+                        <tr class="${isActive ? 'bg-blue-50/40 font-semibold' : 'hover:bg-slate-50'} transition">
+                            <td class="py-2 px-2.5 font-mono text-[11px] text-slate-500">${item.id}</td>
+                            <td class="py-2 px-2.5 font-bold text-slate-900 whitespace-nowrap">${item.name}</td>
+                            <td class="py-1.5 px-2.5 text-right bg-indigo-50/30">
+                                <input type="number" min="0" max="100" step="1" value="${item.sharePct > 0 ? Number(item.sharePct.toFixed(1)) : ''}" placeholder="0"
+                                    onchange="onPortfolioRowInput('${item.id}', 'pct', this.value)"
+                                    class="w-16 bg-white border ${isActive ? 'border-indigo-400 text-indigo-800' : 'border-slate-200 text-slate-600'} rounded px-1.5 py-1 text-right font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            </td>
+                            <td class="py-1.5 px-2.5 text-right bg-blue-50/30">
+                                <input type="number" min="0" step="100" value="${item.demand > 0 ? item.demand : ''}" placeholder="0"
+                                    onchange="onPortfolioRowInput('${item.id}', 'amount', this.value)"
+                                    class="w-24 bg-white border ${isActive ? 'border-brand-400 text-brand-800' : 'border-slate-200 text-slate-600'} rounded px-2 py-1 text-right font-mono text-xs font-extrabold focus:outline-none focus:ring-1 focus:ring-brand-500">
+                            </td>
+                            <td class="py-2 px-2.5 text-right font-mono ${isActive ? 'font-extrabold text-brand-700' : 'text-slate-400'}">${item.prodTotal.toLocaleString()}</td>
+                            <td class="py-2 px-2.5 text-right font-mono ${isActive ? 'font-bold text-emerald-700' : 'text-slate-400'}">${item.valTotal.toLocaleString()}</td>
+                            <td class="py-2 px-2.5 text-right font-mono ${isActive ? 'font-bold text-amber-700' : 'text-slate-400'}">${item.empTotal.toLocaleString()}</td>
+                            <td class="py-2 px-2.5 text-right font-mono text-slate-700">${item.prod.toFixed(2)}</td>
+                            <td class="py-2 px-2.5 text-right font-mono text-slate-700">${item.val.toFixed(2)}</td>
+                            <td class="py-2 px-2.5 text-right font-mono text-slate-700">${item.emp.toFixed(1)}</td>
+                            <td class="py-2 px-2.5 text-right font-mono text-slate-600">${item.back.toFixed(2)} / ${item.forw.toFixed(2)}</td>
+                            <td class="py-2 px-2.5 text-center whitespace-nowrap">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${item.badgeClass}">${item.tag}</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        function exportPortfolioCSV() {
+            const list = ioDatabase[currentCategory] || ioDatabase.medium;
+            const map = portfolioDemandInputs[currentCategory] || {};
+            const headers = ['산업코드', '대분류섹터', '산업명', '예산비중(%)', '투입액(십억원)', '생산유발액(십억원)', '부가가치유발액(십억원)', '고용유발인원(명)', '생산유발계수', '부가가치유발계수', '고용유발계수', '영향력계수', '감응도계수'];
+
+            const rows = list.map(item => {
+                const demand = Number(map[item.id]) || 0;
+                const sharePct = totalMaxBudget > 0 ? ((demand / totalMaxBudget) * 100).toFixed(2) : '0.00';
+                const prodTotal = Math.round(demand * item.prod);
+                const valTotal = Math.round(demand * item.val);
+                const empTotal = Math.round((demand / 10) * item.emp);
+                return [item.id, item.sector, `"${item.name}"`, sharePct, demand, prodTotal, valTotal, empTotal, item.prod, item.val, item.emp, item.back, item.forw].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `COIL_IO_Portfolio_${currentCategory}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ==========================================
+        // 6. DEEP POLICY REPORT MODAL (COMPACT & EXAMPLE-RICH)
+        // ==========================================
+        function getConcreteIndustryExample(ind, demand, prodSum, valueSum, empSum, topPartners) {
+            const p1 = topPartners[0]?.name || '1차 금속·기초소재';
+            const p2 = topPartners[1]?.name || '전력·물류서비스';
+            const indirectAmt = Math.max(0, prodSum - demand);
+            const krwLabel = formatKrwText(demand).replace('= ', '');
+
+            const sectorStories = {
+                "첨단·전기전자": `예를 들어 글로벌 빅테크 기업이 우리나라 <strong>${ind.name}</strong>에 <strong>${demand.toLocaleString()}십억원(${krwLabel})</strong> 규모의 신규 수주를 발주했다고 가정해 봅시다. 공장 라인을 가동하기 위해 즉시 <strong>${p1}</strong>과 <strong>${p2}</strong> 등 협력업체에 대규모 중간재 주문이 들어가며, 결과적으로 원래 주문액보다 <strong>+${indirectAmt.toLocaleString()}십억원</strong>이 더 불어난 총 <strong>${prodSum.toLocaleString()}십억원</strong>의 경제 거래가 국내에 발생합니다.`,
+                "기계·수송장비": `예를 들어 정부와 민간이 <strong>${ind.name}</strong> 수출·보급 프로젝트에 <strong>${demand.toLocaleString()}십억원(${krwLabel})</strong>을 투입하면, 완성품 조립업체 1곳만 돈을 버는 것이 아닙니다. 수만 개의 부품이 필요하기 때문에 <strong>${p1}</strong>·<strong>${p2}</strong> 등 1·2·3차 협력사로 연쇄 발주가 쏟아지며 총 <strong>${prodSum.toLocaleString()}십억원</strong>의 생산과 <strong>${empSum.toLocaleString()}명</strong>의 일자리가 함께 만들어집니다.`,
+                "건설·에너지": `예를 들어 국가 SOC 또는 에너지 인프라 확충을 위해 <strong>${ind.name}</strong>에 <strong>${demand.toLocaleString()}십억원(${krwLabel})</strong> 예산을 집행하면, 현장 시공과 동시에 <strong>${p1}</strong>·<strong>${p2}</strong> 자재 납품 및 현장 인력 채용이 즉시 일어나며 총 <strong>${prodSum.toLocaleString()}십억원</strong>의 내수 파급효과가 나타납니다.`,
+                "금융·IT·지식서비스": `예를 들어 기업들의 디지털 전환(AX/DX) 투자를 통해 <strong>${ind.name}</strong> 부문에 <strong>${demand.toLocaleString()}십억원(${krwLabel})</strong> 수요가 늘어나면, 해외 원자재 수입으로 빠져나가는 돈이 적어 <strong>${valueSum.toLocaleString()}십억원(유발률 ${Math.round(ind.val * 100)}%)</strong>이라는 높은 순수 국내 부가가치(임금·영업이익)와 <strong>${empSum.toLocaleString()}명</strong>의 전문 인력 고용으로 직결됩니다.`
+            };
+
+            return sectorStories[ind.sector] ||
+                `예를 들어 <strong>${ind.name}</strong> 분야에 <strong>${demand.toLocaleString()}십억원(${krwLabel})</strong>의 신규 소비·투자가 발생하면, 해당 기업 매출(${demand.toLocaleString()}십억)에 더해 <strong>${p1}</strong>·<strong>${p2}</strong> 등 연관 거래처로 <strong>+${indirectAmt.toLocaleString()}십억원</strong>의 연쇄 주문이 확산되어 국가 전체적으로는 총 <strong>${prodSum.toLocaleString()}십억원</strong>의 생산과 <strong>${empSum.toLocaleString()}명</strong>의 고용을 창출합니다.`;
+        }
+
+        function triggerGeminiDeepAnalysis() {
+            const modal = document.getElementById('gemini-modal');
+            const content = document.getElementById('gemini-modal-content');
+            const { ind, demand, prodSum, valueSum, empSum } = lastCalcState;
+            if (!ind) return;
+
+            const cls = getIndustryClassification(ind);
+            const topPartners = computeSpilloverDistribution(ind, demand, prodSum, valueSum, empSum)
+                .filter(x => !x.isTarget)
+                .sort((a, b) => b.metricVal - a.metricVal)
+                .slice(0, 3);
+            const exampleHtml = getConcreteIndustryExample(ind, demand, prodSum, valueSum, empSum, topPartners);
+            const indirectShare = 100 - Math.round((demand / Math.max(1, prodSum)) * 100);
+
+            modal.classList.remove('hidden');
+
+            content.innerHTML = `
+                <!-- 1. Compact Header Summary Strip -->
+                <div class="p-3 bg-blue-50/80 border border-blue-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-extrabold text-brand-900 text-sm">${ind.name} (${ind.id})</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${cls.badgeClass}">${cls.label}</span>
+                        </div>
+                        <div class="text-[11px] text-brand-800 mt-0.5">투입 <strong>${demand.toLocaleString()}십억원</strong> → 총 생산 <strong>${prodSum.toLocaleString()}십억</strong> · 부가가치 <strong>${valueSum.toLocaleString()}십억</strong> · 고용 <strong>${empSum.toLocaleString()}명</strong></div>
+                    </div>
+                    <div class="text-left sm:text-right shrink-0">
+                        <span class="text-[10px] font-bold text-slate-500 block">생산승수 배율</span>
+                        <span class="text-base font-extrabold font-mono text-brand-700">${ind.prod.toFixed(2)}배</span>
+                    </div>
+                </div>
+
+                <!-- 2. Concrete Real-World Example Box -->
+                <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1">
+                    <div class="text-[11px] font-extrabold text-amber-900">💡 처음 보는 분도 10초 만에 이해하는 실생활 예시</div>
+                    <p class="text-slate-700 leading-relaxed">${exampleHtml}</p>
+                </div>
+
+                <!-- 3. 3-Column Core Metric Interpretation -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-500">영향력계수 (후방)</span>
+                            <span class="font-mono font-extrabold text-slate-900">${ind.back.toFixed(2)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600 leading-snug">${ind.back >= 1 ? '평균(1.0) 이상으로 협력사·부품 주문을 강하게 끌어당기는 견인차 역할입니다.' : '평균(1.0) 미만으로 외부 원자재 구매보다 자체 서비스·가공 비중이 높습니다.'}</p>
+                    </div>
+                    <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-500">감응도계수 (전방)</span>
+                            <span class="font-mono font-extrabold text-slate-900">${ind.forw.toFixed(2)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600 leading-snug">${ind.forw >= 1 ? '평균(1.0) 이상으로 타 산업이 성장할 때 필수 재료로 함께 많이 쓰이는 기반 산업입니다.' : '평균(1.0) 미만으로 다른 산업의 중간재보다는 최종 소비자에게 직접 판매되는 비중이 큽니다.'}</p>
+                    </div>
+                    <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-500">국내 부가가치율</span>
+                            <span class="font-mono font-extrabold text-emerald-700">${Math.round(ind.val * 100)}%</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600 leading-snug">투입액 100원당 약 ${Math.round(ind.val * 100)}원이 국내 근로자 임금과 기업 순이익으로 남습니다.</p>
+                    </div>
+                </div>
+
+                <!-- 4. Policy & Risk Action Points -->
+                <div class="p-3 bg-slate-900 text-white rounded-xl space-y-1.5">
+                    <div class="text-[11px] font-extrabold text-blue-300">📌 정책 활용 및 공급망 리스크 관리 포인트</div>
+                    <ul class="text-[11px] text-slate-200 space-y-1 list-disc pl-4">
+                        <li><strong>핵심 수혜 공급망 집중 관리:</strong> 전체 파급효과의 약 <strong>${indirectShare}%</strong>가 연관 산업에서 발생하며, 특히 <strong>${topPartners.map(p => p.name).join(', ')}</strong> 부문의 수급 안정성이 중요합니다.</li>
+                        <li><strong>정책 조합 제언:</strong> ${cls.gov}</li>
+                    </ul>
+                </div>
+            `;
+        }
+
+        function closeGeminiModal() {
+            document.getElementById('gemini-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 7. INITIALIZATION ON LOAD
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initIndustryDropdowns();
+            initCharts();
+            runSimulation();
+            renderPortfolioView();
+
+            let resizeTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    if (lastCalcState.ind && currentUpstreamViewMode === 'treemap') {
+                        const { ind, demand, prodSum, valueSum, empSum } = lastCalcState;
+                        renderTreemap(ind, demand, prodSum, valueSum, empSum);
+                    }
+                }, 120);
+            });
+        });
+    </script>
+</body>
+</html>
