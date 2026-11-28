@@ -1,0 +1,70 @@
+/* style.css - Custom visual styles for COIL Input-Output Simulator */
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.treemap-sector {
+    transition: left 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                top 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.35s ease;
+    will-change: left, top, width, height;
+}
+
+.treemap-node {
+    transition: left 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                top 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.45s ease,
+                box-shadow 0.35s ease,
+                opacity 0.35s ease,
+                transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                filter 0.2s ease;
+    will-change: left, top, width, height, background-color;
+}
+
+.treemap-node:hover {
+    filter: brightness(1.08);
+    z-index: 20;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+}
+
+@keyframes epicenterGlow {
+    0% {
+        box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 0 rgba(96, 165, 250, 0.85);
+    }
+    60% {
+        box-shadow: inset 0 0 0 2px #bfdbfe, 0 0 22px 4px rgba(59, 130, 246, 0.55);
+    }
+    100% {
+        box-shadow: inset 0 0 0 2px #93c5fd;
+    }
+}
+
+.treemap-target-pulse {
+    animation: epicenterGlow 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    z-index: 15;
+}
+
+.matrix-cell-highlight:hover {
+    background-color: #eff6ff !important;
+    color: #1d4ed8 !important;
+    font-weight: 700;
+}
